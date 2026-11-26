@@ -14,6 +14,7 @@ bvc-core = { workspace = true }
 bvc-ui-egui = { path = "../../crates/ui-egui" }
 egui = { workspace = true }
 eframe = { workspace = true }
+image = { workspace = true }
 serde_json = { workspace = true }
 
 [build-dependencies]

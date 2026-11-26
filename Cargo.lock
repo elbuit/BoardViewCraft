@@ -224,6 +224,7 @@ dependencies = [
  "bvc-ui-egui",
  "eframe",
  "egui",
+ "image",
  "serde_json",
  "winresource",
 ]

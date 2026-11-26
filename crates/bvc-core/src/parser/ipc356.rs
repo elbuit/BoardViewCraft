@@ -58,9 +58,10 @@ impl FormatParser for Ipc356Parser {
         let text = String::from_utf8_lossy(data);
         let mut board = Board::new();
         let mut parts_map: HashMap<String, usize> = HashMap::new();
+        let mut net_aliases: HashMap<String, String> = HashMap::new();
 
-        // Default scale: CUST 0 (0.0001 inch = 0.00254 mm)
-        let mut scale = 0.00254;
+        // Default scale: CUST 0 (0.0001 inch = 0.1 mil)
+        let mut scale = 0.1;
 
         for line in text.lines() {
             let trimmed = line.trim();
@@ -68,12 +69,19 @@ impl FormatParser for Ipc356Parser {
                 continue; // Comment line
             }
 
+            if line.starts_with("P  NNAME") {
+                if let Some((alias, full)) = line[3..].trim().split_once(char::is_whitespace) {
+                    net_aliases.insert(alias.trim().to_string(), full.trim().to_string());
+                }
+                continue;
+            }
+
             if line.starts_with("P  UNITS") {
                 let upper = line.to_uppercase();
                 if upper.contains("CUST 1") || upper.contains("SI") || upper.contains("MM") {
-                    scale = 0.001; // 0.001 mm
+                    scale = 1.0 / 25.4; // 0.001 mm in mils
                 } else if upper.contains("CUST 0") || upper.contains("INCH") {
-                    scale = 0.00254; // 0.0001 inch
+                    scale = 0.1; // 0.0001 inch in mils
                 }
                 continue;
             }
@@ -91,8 +99,12 @@ impl FormatParser for Ipc356Parser {
             }
 
             // Slice fixed width fields safely
-            let net = line.get(3..17).unwrap_or("").trim().replace('?', " ");
-            let net = if net == "N/C" { String::new() } else { net };
+            let raw_net = line.get(3..17).unwrap_or("").trim().replace('?', " ");
+            let net = if raw_net == "N/C" {
+                String::new()
+            } else {
+                net_aliases.get(&raw_net).cloned().unwrap_or(raw_net)
+            };
             let refdes = line.get(20..26).unwrap_or("").trim().to_string();
             let pin_no = line.get(27..31).unwrap_or("").trim().to_string();
 
@@ -111,15 +123,32 @@ impl FormatParser for Ipc356Parser {
             };
 
             // Parse coordinates: X sign + 6 digits, Y sign + 6 digits
-            let x_str = line.get(41..49).unwrap_or("").trim().trim_start_matches('X');
-            let y_str = line.get(49..57).unwrap_or("").trim().trim_start_matches('Y');
+            let x_str = line.get(41..49).unwrap_or("").trim().trim_start_matches('X').trim();
+            let y_str = line.get(49..57).unwrap_or("").trim().trim_start_matches('Y').trim();
 
             let x = x_str.parse::<f64>().unwrap_or(0.0) * scale;
             let y = y_str.parse::<f64>().unwrap_or(0.0) * scale;
 
-            // Optional pad size
-            let pad_w = line.get(57..62).and_then(|s| s.trim().trim_start_matches('X').parse::<f64>().ok()).unwrap_or(40.0) * scale;
-            let pad_h = line.get(62..67).and_then(|s| s.trim().trim_start_matches('Y').parse::<f64>().ok()).unwrap_or(0.0) * scale;
+            // Optional pad size & rotation
+            let pad_w = line.get(57..62).and_then(|s| s.trim().trim_start_matches('X').trim().parse::<f64>().ok()).unwrap_or(40.0) * scale;
+            let pad_h = line.get(62..67).and_then(|s| s.trim().trim_start_matches('Y').trim().parse::<f64>().ok()).unwrap_or(0.0) * scale;
+            let rotation_deg = line
+                .get(67..)
+                .and_then(|s| s.trim().strip_prefix('R'))
+                .and_then(|s| s.trim().parse::<f64>().ok())
+                .unwrap_or(0.0);
+
+            if refdes.eq_ignore_ascii_case("VIA") {
+                let via_id = board.vias.len();
+                board.vias.push(crate::model::Via {
+                    id: via_id,
+                    pos: Point::new(x, y),
+                    side: Side::Both,
+                    net_name: net,
+                    radius: (pad_w * 0.5).max(0.2),
+                });
+                continue;
+            }
             let is_round = pad_h == 0.0;
             let pad_height = if is_round { pad_w } else { pad_h };
 
@@ -165,6 +194,10 @@ impl FormatParser for Ipc356Parser {
             board.parts[part_id].pin_indices.push(pin_id);
         }
 
+        for part in &mut board.parts {
+            part.bounding_box = crate::board::compute_part_bounds(part, &board.pins);
+        }
+
         board.rebuild_indices();
         if board.outline_polygon.is_empty() {
             if let Some(bbox) = board.bounding_box {
@@ -175,7 +208,11 @@ impl FormatParser for Ipc356Parser {
                     Point::new(bbox.max_x + MARGIN, bbox.max_y + MARGIN),
                     Point::new(bbox.min_x - MARGIN, bbox.max_y + MARGIN),
                 ];
-                board.rebuild_indices();
+                for part in &mut board.parts {
+            part.bounding_box = crate::board::compute_part_bounds(part, &board.pins);
+        }
+
+        board.rebuild_indices();
             }
         }
 

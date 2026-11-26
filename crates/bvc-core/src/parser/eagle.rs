@@ -192,6 +192,27 @@ impl FormatParser for EagleParser {
                                 signal_nets.insert((elem, pad), current_signal.clone());
                             }
                         }
+                        b"via" if !current_signal.is_empty() => {
+                            let mut x: f64 = 0.0;
+                            let mut y: f64 = 0.0;
+                            let mut drill: f64 = 0.35;
+                            for attr in e.attributes().flatten() {
+                                match attr.key.as_ref() {
+                                    b"x" => x = attr.unescape_value().unwrap_or_default().parse().unwrap_or(0.0),
+                                    b"y" => y = attr.unescape_value().unwrap_or_default().parse().unwrap_or(0.0),
+                                    b"drill" => drill = attr.unescape_value().unwrap_or_default().parse().unwrap_or(0.35),
+                                    _ => {}
+                                }
+                            }
+                            let id = board.vias.len();
+                            board.vias.push(crate::model::Via {
+                                id,
+                                pos: Point::new(x, y),
+                                side: Side::Both,
+                                net_name: current_signal.clone(),
+                                radius: (drill * 0.5).max(0.2),
+                            });
+                        }
                         b"wire" => {
                             // Layer 20 is dimension/outline
                             let mut layer = 0u8;

@@ -1,5 +1,7 @@
 //! BoardViewCraft desktop application binary.
 
+mod headless_render;
+
 use bvc_ui_egui::BoardViewApp;
 use egui::{Color32, Vec2};
 
@@ -21,6 +23,23 @@ fn app_icon() -> Result<egui::IconData, String> {
 }
 
 fn main() -> eframe::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(|s| s.as_str()) == Some("--render-png") {
+        if args.len() != 5 {
+            eprintln!("Usage: boardviewcraft --render-png <input> <out_top.png> <out_bottom.png>");
+            std::process::exit(2);
+        }
+        if let Err(e) = headless_render::render_file_to_pngs(
+            std::path::Path::new(&args[2]),
+            std::path::Path::new(&args[3]),
+            std::path::Path::new(&args[4]),
+        ) {
+            eprintln!("render error: {e}");
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+
     #[cfg(target_os = "linux")]
     {
         // On Linux under Wayland (KDE Plasma, GNOME, etc.), winit 0.30 lacks Wayland
