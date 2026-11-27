@@ -2040,7 +2040,7 @@ const TINY_PART_MARKER_PX: f32 = 2.6;
 const PAD_MARKER_PX: f32 = 1.0;
 const PAD_MARKER_NET_PX: f32 = 2.2;
 /// Zoom applied by one mouse-wheel notch (one scrolled line).
-pub const WHEEL_NOTCH_ZOOM: f32 = 2.5;
+pub const WHEEL_NOTCH_ZOOM: f32 = 1.25;
 
 /// Zoom factor for this frame's smoothed wheel delta (`scroll_y` points, positive zooms in;
 /// `line_points` is egui's points per scrolled line).

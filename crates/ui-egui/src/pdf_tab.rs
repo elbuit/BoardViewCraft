@@ -160,27 +160,20 @@ pub fn show_pdf_tab(ui: &mut Ui, tokens: &Tokens, lang: Language, viewer: &mut P
         viewer.pan_offset += resp.drag_delta();
     }
 
-    // Mouse wheel: Ctrl + Wheel for zoom, bare Wheel for page turn (PDF-only behavior)
+    // Mouse wheel: zoom directly without requiring Ctrl/Cmd
     if resp.hovered() {
         let zoom_delta = ui.input(|i| i.zoom_delta());
-        let ctrl_pressed = ui.input(|i| i.modifiers.ctrl || i.modifiers.command);
         let smooth_scroll_y = ui.input(|i| i.smooth_scroll_delta.y);
 
-        // In egui, when Ctrl is held with mouse wheel, egui translates the wheel
-        // directly into `i.zoom_delta()` and zeroes out `smooth_scroll_delta`.
-        if ctrl_pressed && zoom_delta != 1.0 {
-            let old_zoom = viewer.zoom;
-            let new_zoom = (old_zoom * zoom_delta).clamp(0.2, 30.0);
-            if let Some(hover_pos) = resp.hover_pos() {
-                let cursor_rel = hover_pos - rect.center() - viewer.pan_offset;
-                let scale_ratio = new_zoom / old_zoom;
-                viewer.pan_offset = hover_pos - rect.center() - cursor_rel * scale_ratio;
-            }
-            viewer.zoom = new_zoom;
-            ui.ctx().request_repaint();
-        } else if ctrl_pressed && smooth_scroll_y != 0.0 {
-            // Fallback for platforms/backends where smooth_scroll_delta is not zeroed
-            let factor = if smooth_scroll_y > 0.0 { 1.10 } else { 1.0 / 1.10 };
+        let factor = if zoom_delta != 1.0 {
+            Some(zoom_delta)
+        } else if smooth_scroll_y != 0.0 {
+            Some(if smooth_scroll_y > 0.0 { 1.05 } else { 1.0 / 1.05 })
+        } else {
+            None
+        };
+
+        if let Some(factor) = factor {
             let old_zoom = viewer.zoom;
             let new_zoom = (old_zoom * factor).clamp(0.2, 30.0);
             if let Some(hover_pos) = resp.hover_pos() {
@@ -190,29 +183,6 @@ pub fn show_pdf_tab(ui: &mut Ui, tokens: &Tokens, lang: Language, viewer: &mut P
             }
             viewer.zoom = new_zoom;
             ui.ctx().request_repaint();
-        } else if !ctrl_pressed && smooth_scroll_y != 0.0 {
-            // 2. Normal Wheel turns pages in the PDF with threshold accumulator
-            // Use egui's temp data to accumulate wheel deltas so one notch turns exactly 1 page
-            let accum_id = egui::Id::unique("pdf_wheel_accum");
-            let mut accum: f32 = ui.data(|d| d.get_temp(accum_id)).unwrap_or(0.0);
-            accum += smooth_scroll_y;
-
-            // Typical mouse wheel tick in egui smooth_scroll_delta is ~20 to 50
-            const WHEEL_THRESHOLD: f32 = 40.0;
-            if accum <= -WHEEL_THRESHOLD {
-                if viewer.current_page < viewer.total_pages {
-                    viewer.go_to_page(viewer.current_page + 1);
-                    ui.ctx().request_repaint();
-                }
-                accum = 0.0;
-            } else if accum >= WHEEL_THRESHOLD {
-                if viewer.current_page > 1 {
-                    viewer.go_to_page(viewer.current_page - 1);
-                    ui.ctx().request_repaint();
-                }
-                accum = 0.0;
-            }
-            ui.data_mut(|d| d.insert_temp(accum_id, accum));
         }
 
         // Keyboard navigation inside PDF panel when hovered, unless a text field
