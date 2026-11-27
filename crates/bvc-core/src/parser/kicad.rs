@@ -222,6 +222,50 @@ impl FormatParser for KicadParser {
 
         let mut board = Board::new();
 
+        // 0. Physical layers: (layers (ID NAME TYPE ...) ...)
+        for child in pcb_children {
+            if let Some(list) = child.as_list() {
+                if list.first().and_then(|h| h.as_atom()) == Some("layers") {
+                    for entry in list.iter().skip(1) {
+                        let Some(items) = entry.as_list() else { continue; };
+                        let Some(name) = items.get(1).and_then(|a| a.as_atom()) else { continue; };
+                        let id = items
+                            .first()
+                            .and_then(|a| a.as_atom())
+                            .and_then(|s| s.parse::<usize>().ok())
+                            .unwrap_or(board.layers.len());
+                        let layer_type = items.get(2).and_then(|a| a.as_atom()).unwrap_or("");
+                        let kind = if name.ends_with(".Cu")
+                            || matches!(layer_type, "signal" | "power" | "mixed" | "jumper")
+                        {
+                            crate::model::LayerKind::Copper
+                        } else if name.contains("Silk") {
+                            crate::model::LayerKind::Silkscreen
+                        } else if name.contains("Mask") {
+                            crate::model::LayerKind::Mask
+                        } else if name == "Edge.Cuts" {
+                            crate::model::LayerKind::Outline
+                        } else {
+                            crate::model::LayerKind::Other
+                        };
+                        let side = if name.starts_with("F.") {
+                            Side::Top
+                        } else if name.starts_with("B.") {
+                            Side::Bottom
+                        } else {
+                            Side::Both
+                        };
+                        board.layers.push(crate::model::LayerInfo {
+                            id,
+                            name: name.to_string(),
+                            kind,
+                            side,
+                        });
+                    }
+                }
+            }
+        }
+
         // 1. Net table: (net CODE NAME)
         let mut net_code_to_name: HashMap<i64, String> = HashMap::new();
         for child in pcb_children {

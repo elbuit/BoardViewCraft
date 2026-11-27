@@ -888,6 +888,21 @@ impl TvwParser {
             }
         }
 
+        for h in &headers {
+            let side = h.layer.as_ref().map(|l| l.side).unwrap_or(Side::Both);
+            let kind = if h.layer.is_some() {
+                crate::model::LayerKind::Copper
+            } else {
+                crate::model::LayerKind::Other
+            };
+            board.layers.push(crate::model::LayerInfo {
+                id: h.index,
+                name: h.name.clone(),
+                kind,
+                side,
+            });
+        }
+
         board.rebuild_indices();
 
         // Synthesize board outline from bounding box with 20-mil margin

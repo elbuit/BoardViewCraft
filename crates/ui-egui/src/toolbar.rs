@@ -33,6 +33,9 @@ pub enum ToolbarAction {
     SelectNet(String),
     MirrorX,
     MirrorY,
+    ToggleLayer(usize),
+    ShowAllLayers,
+    HideAllLayers,
     /// A quick preference changed: canvas caches must be rebuilt and preferences saved.
     PrefsChanged,
 }
@@ -56,6 +59,7 @@ pub struct ToolbarContext<'a> {
     pub mirror_y: bool,
     pub selected_part: Option<usize>,
     pub selected_net: Option<&'a str>,
+    pub hidden_layers: &'a std::collections::BTreeSet<usize>,
 }
 
 /// Positions of the `names` containing `needle`, ignoring case (all of them for an empty needle).
@@ -128,8 +132,39 @@ pub fn show_toolbar(
         }
 
         ui.separator();
-        ui.add_enabled(false, Button::new(RichText::new(ICON_LAYERS).size(15.0)))
-            .on_disabled_hover_text(tr("toolbar.layers_unavailable"));
+        let layers = cx.board.map(|b| b.layers.as_slice()).unwrap_or(&[]);
+        if layers.is_empty() {
+            ui.add_enabled(false, Button::new(RichText::new(ICON_LAYERS).size(15.0)))
+                .on_disabled_hover_text(tr("toolbar.layers_unavailable"));
+        } else {
+            let layers_btn = ui
+                .add(
+                    Button::new(RichText::new(ICON_LAYERS).size(15.0))
+                        .selected(!cx.hidden_layers.is_empty()),
+                )
+                .on_hover_text(tr("toolbar.layers"));
+            egui::Popup::from_toggle_button_response(&layers_btn)
+                .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+                .show(|ui| {
+                    ui.horizontal(|ui| {
+                        if ui.button(tr("toolbar.layers_show_all")).clicked() {
+                            actions.push(ToolbarAction::ShowAllLayers);
+                        }
+                        if ui.button(tr("toolbar.layers_hide_all")).clicked() {
+                            actions.push(ToolbarAction::HideAllLayers);
+                        }
+                    });
+                    ui.separator();
+                    egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                        for layer in layers {
+                            let mut visible = !cx.hidden_layers.contains(&layer.id);
+                            if ui.checkbox(&mut visible, &layer.name).changed() {
+                                actions.push(ToolbarAction::ToggleLayer(layer.id));
+                            }
+                        }
+                    });
+                });
+        }
 
         let pads_menu = ui
             .add(Button::new(RichText::new(ICON_PADS).size(15.0)).selected(prefs.show_pins))

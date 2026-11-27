@@ -197,6 +197,80 @@ impl FormatParser for OdbppParser {
             ));
         }
 
+        // 0. Physical layers from matrix/matrix (or fallback to steps/*/layers/<name>/)
+        if let Some((_, matrix_bytes)) = entries
+            .iter()
+            .find(|(k, _)| k.ends_with("matrix/matrix") || *k == "matrix/matrix")
+        {
+            let text = String::from_utf8_lossy(matrix_bytes);
+            let mut in_layer = false;
+            let mut cur_name: Option<String> = None;
+            let mut cur_type = String::new();
+            for line in text.lines() {
+                let t = line.trim();
+                if t.starts_with("LAYER") && t.contains('{') {
+                    in_layer = true;
+                    cur_name = None;
+                    cur_type.clear();
+                } else if in_layer && t == "}" {
+                    if let Some(name) = cur_name.take() {
+                        let kind = match cur_type.as_str() {
+                            "SIGNAL" | "POWER_GROUND" | "MIXED" => crate::model::LayerKind::Copper,
+                            "SILK_SCREEN" => crate::model::LayerKind::Silkscreen,
+                            "SOLDER_MASK" => crate::model::LayerKind::Mask,
+                            _ => crate::model::LayerKind::Other,
+                        };
+                        let lower = name.to_ascii_lowercase();
+                        let side = if lower.contains("top") {
+                            Side::Top
+                        } else if lower.contains("bot") {
+                            Side::Bottom
+                        } else {
+                            Side::Both
+                        };
+                        board.layers.push(crate::model::LayerInfo {
+                            id: board.layers.len(),
+                            name,
+                            kind,
+                            side,
+                        });
+                    }
+                    in_layer = false;
+                } else if in_layer {
+                    if let Some(val) = t.strip_prefix("NAME=") {
+                        cur_name = Some(val.trim().to_string());
+                    } else if let Some(val) = t.strip_prefix("TYPE=") {
+                        cur_type = val.trim().to_ascii_uppercase();
+                    }
+                }
+            }
+        }
+        if board.layers.is_empty() {
+            let mut seen = std::collections::BTreeSet::new();
+            for k in entries.keys() {
+                if let Some(rest) = k.split("layers/").nth(1) {
+                    if let Some(layer_name) = rest.split('/').next() {
+                        if !layer_name.is_empty() && seen.insert(layer_name.to_string()) {
+                            let lower = layer_name.to_ascii_lowercase();
+                            let side = if lower.contains("top") {
+                                Side::Top
+                            } else if lower.contains("bot") {
+                                Side::Bottom
+                            } else {
+                                Side::Both
+                            };
+                            board.layers.push(crate::model::LayerInfo {
+                                id: board.layers.len(),
+                                name: layer_name.to_string(),
+                                kind: crate::model::LayerKind::Other,
+                                side,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
         let scale = 25.4; // ODB++ default unit is inches (scale to mm)
 
         // 1. Locate profile (outline)

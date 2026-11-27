@@ -1,7 +1,7 @@
 //! Board container and indexing structures for BoardViewCraft.
 
 use std::collections::BTreeMap;
-use crate::model::{BoardMetadata, Net, NetMembership, Part, Pin, Point, Rect, Side, Via};
+use crate::model::{BoardMetadata, LayerInfo, Net, NetMembership, Part, Pin, Point, Rect, Side, Via};
 use crate::spatial::SpatialGrid;
 
 /// High-level board representation with fast lookups.
@@ -22,6 +22,9 @@ pub struct Board {
 
     /// Repair metadata (part values, readings, voltages) when the source format carries it.
     pub metadata: BoardMetadata,
+
+    /// Physical PCB layers when the source format provides layer definitions.
+    pub layers: Vec<LayerInfo>,
 }
 
 /// A net related to the current net through a 2-pin bridge component (e.g. 0-ohm resistor, ferrite bead/inductor, fuse).

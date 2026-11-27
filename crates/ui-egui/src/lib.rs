@@ -168,6 +168,7 @@ pub struct BoardViewApp {
     nav: Navigation,
     /// Filter texts of the quick toolbar part/net pickers.
     toolbar_state: toolbar::ToolbarState,
+    hidden_layers: std::collections::BTreeSet<usize>,
     /// The desktop's text scaling, read once at launch (Interface size ▸ Auto).
     system_text_scale: f32,
     /// The zoom factor last applied for the interface size, so it is only set when it changes.
@@ -215,6 +216,7 @@ impl Default for BoardViewApp {
             pin_measurement_dialog: PinMeasurementDialog::default(),
             nav: Navigation::default(),
             toolbar_state: toolbar::ToolbarState::default(),
+            hidden_layers: std::collections::BTreeSet::new(),
             system_text_scale: 1.0,
             applied_ui_scale: None,
         }
@@ -1076,6 +1078,19 @@ impl BoardViewApp {
             }
             T::MirrorX => self.canvases.toggle_mirror_x(),
             T::MirrorY => self.canvases.toggle_mirror_y(),
+            T::ToggleLayer(id) => {
+                if !self.hidden_layers.remove(&id) {
+                    self.hidden_layers.insert(id);
+                }
+            }
+            T::ShowAllLayers => {
+                self.hidden_layers.clear();
+            }
+            T::HideAllLayers => {
+                if let Some(board) = &self.board {
+                    self.hidden_layers = board.layers.iter().map(|l| l.id).collect();
+                }
+            }
             T::PrefsChanged => {
                 self.canvases.invalidate_caches();
                 self.save_prefs_pending = true;
@@ -2081,6 +2096,7 @@ impl eframe::App for BoardViewApp {
                 mirror_y: self.canvases.mirror_y(),
                 selected_part: self.selected_part_idx,
                 selected_net: self.selected_net.as_deref(),
+                hidden_layers: &self.hidden_layers,
             };
             let actions = toolbar::show_toolbar(ui, &cx, &mut self.toolbar_state, &mut self.preferences);
             if !actions.is_empty() {
@@ -2594,6 +2610,7 @@ mod focus_tests {
             pin_measurement_dialog: PinMeasurementDialog::default(),
             nav: Navigation::default(),
             toolbar_state: toolbar::ToolbarState::default(),
+            hidden_layers: std::collections::BTreeSet::new(),
             system_text_scale: 1.0,
             applied_ui_scale: None,
         };

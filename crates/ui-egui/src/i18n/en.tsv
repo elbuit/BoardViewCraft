@@ -312,3 +312,6 @@
 	side_panel.pinned_nets	Pinned nets
 	side_panel.unpin_all	Unpin all
 	prefs.measurement_tolerance	Measurement tolerance
+toolbar.layers	Layers
+toolbar.layers_show_all	Show All
+toolbar.layers_hide_all	Hide All

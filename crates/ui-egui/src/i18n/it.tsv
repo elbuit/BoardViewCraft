@@ -312,3 +312,6 @@
 	side_panel.pinned_nets	Net fissati
 	side_panel.unpin_all	Rimuovi tutti
 	prefs.measurement_tolerance	Tolleranza delle misurazioni
+toolbar.layers	Livelli
+toolbar.layers_show_all	Mostra tutti
+toolbar.layers_hide_all	Nascondi tutti

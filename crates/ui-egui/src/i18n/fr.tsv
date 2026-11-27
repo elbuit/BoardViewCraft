@@ -312,3 +312,6 @@
 	side_panel.pinned_nets	Nets épinglés
 	side_panel.unpin_all	Tout désépingler
 	prefs.measurement_tolerance	Tolérance des mesures
+toolbar.layers	Couches
+toolbar.layers_show_all	Tout afficher
+toolbar.layers_hide_all	Tout masquer

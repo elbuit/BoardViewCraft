@@ -312,3 +312,6 @@
 	side_panel.pinned_nets	Nets fixades
 	side_panel.unpin_all	Desfixar totes
 	prefs.measurement_tolerance	Tolerància de mesuraments
+toolbar.layers	Capes
+toolbar.layers_show_all	Mostra-les totes
+toolbar.layers_hide_all	Amaga-les totes

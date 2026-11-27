@@ -607,6 +607,26 @@ impl BoardMetadata {
     }
 }
 
+/// Classification of a physical PCB layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum LayerKind {
+    Copper,
+    Silkscreen,
+    Mask,
+    Outline,
+    #[default]
+    Other,
+}
+
+/// Metadata for a physical PCB layer exposed by a board format.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LayerInfo {
+    pub id: usize,
+    pub name: String,
+    pub kind: LayerKind,
+    pub side: Side,
+}
+
 #[cfg(test)]
 mod metadata_tests {
     use super::{is_ground_net, BoardMetadata};
@@ -698,5 +718,19 @@ mod metadata_tests {
 
         let part = Part { name: "R42".into(), ..Default::default() };
         assert_eq!(part.component_kind(), ComponentKind::Resistor);
+    }
+
+    #[test]
+    fn layer_info_stores_kind_and_side() {
+        use super::{LayerInfo, LayerKind, Side};
+        let layer = LayerInfo {
+            id: 0,
+            name: "F.Cu".to_string(),
+            kind: LayerKind::Copper,
+            side: Side::Top,
+        };
+        assert_eq!(layer.name, "F.Cu");
+        assert_eq!(layer.kind, LayerKind::Copper);
+        assert_eq!(layer.side, Side::Top);
     }
 }

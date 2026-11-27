@@ -312,3 +312,6 @@
 	side_panel.pinned_nets	Angeheftete Netze
 	side_panel.unpin_all	Alle lösen
 	prefs.measurement_tolerance	Messtoleranz
+toolbar.layers	Ebenen
+toolbar.layers_show_all	Alle einblenden
+toolbar.layers_hide_all	Alle ausblenden
