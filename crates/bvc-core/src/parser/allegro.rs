@@ -120,6 +120,7 @@ impl FormatParser for AllegroParser {
                     width: Some(0.8),
                     height: Some(0.8),
                     rotation_deg: 0.0,
+                    layer_id: None,
                 });
                 board.parts[part_id].pin_indices.push(p_id);
             }

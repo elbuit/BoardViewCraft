@@ -143,6 +143,7 @@ impl FormatParser for EasyEdaStdParser {
                             width: Some(pw),
                             height: Some(ph),
                             rotation_deg: 0.0,
+                            layer_id: None,
                         });
                         board.parts[part_id].pin_indices.push(pin_id);
                     }
@@ -335,6 +336,7 @@ impl FormatParser for EasyEdaProParser {
                                 width: Some(width),
                                 height: Some(height),
                                 rotation_deg: rot,
+                                layer_id: None,
                             });
                         }
                     }

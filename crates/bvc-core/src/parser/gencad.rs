@@ -715,6 +715,7 @@ impl FormatParser for GenCadParser {
                                     side: Side::Both,
                                     net_name,
                                     radius: 8.0,
+                                    layer_id: None,
                                 });
                             }
                         }
@@ -849,6 +850,7 @@ impl FormatParser for GenCadParser {
                     width: pad.size.map(|(w, _)| w),
                     height: pad.size.map(|(_, h)| h),
                     rotation_deg: pad.rotation_deg,
+                    layer_id: None,
                 });
             }
 

@@ -134,6 +134,7 @@ impl BdvParser {
                         pos: Point::new(x_raw * 1000.0, y_raw * 1000.0),
                         side,
                         radius: 8.0,
+                        layer_id: None,
                     });
                 }
                 continue;

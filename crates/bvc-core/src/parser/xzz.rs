@@ -1001,6 +1001,7 @@ impl XzzParser {
                     width: raw_pin.width,
                     height: raw_pin.height,
                     rotation_deg: pin_rot,
+                    layer_id: None,
                 });
                 pin_indices.push(pin_id);
             }
@@ -1024,6 +1025,7 @@ impl XzzParser {
                 bounding_box: None,
                 outline: Vec::new(),
                 rotation_deg: part_rot,
+                layer_id: None,
             });
         }
 
@@ -1058,6 +1060,7 @@ impl XzzParser {
                     pos: Point::new(x, y),
                     side: if raw_via.is_through_hole { Side::Both } else { via_side },
                     radius: raw_via.radius,
+                    layer_id: None,
                 });
             }
         }

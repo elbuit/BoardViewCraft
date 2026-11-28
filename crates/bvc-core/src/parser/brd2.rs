@@ -125,6 +125,7 @@ impl Brd2Parser {
                 pos: Point::new(x as f64, y as f64),
                 side,
                 radius: 8.0,
+                layer_id: None,
             });
         }
 

@@ -251,6 +251,7 @@ impl FormatParser for Ipc2581Parser {
                         width: Some(0.8),
                         height: Some(0.8),
                         rotation_deg: comp.rot_deg,
+                        layer_id: None,
                     });
                     board.parts[part_id].pin_indices.push(pin_id);
                 }

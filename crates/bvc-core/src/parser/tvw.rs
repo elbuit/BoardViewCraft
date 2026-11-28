@@ -779,6 +779,7 @@ impl TvwParser {
                             width: if w_mils > 0.0 { Some(w_mils) } else { None },
                             height: if h_mils > 0.0 { Some(h_mils) } else { None },
                             rotation_deg: 0.0,
+                            layer_id: Some(group.kind as usize),
                         });
                         pin_indices.push(pin_id);
                     }
@@ -884,6 +885,7 @@ impl TvwParser {
                     side: layer.side,
                     net_name,
                     radius,
+                    layer_id: Some(*layer_idx),
                 });
             }
         }
@@ -895,9 +897,14 @@ impl TvwParser {
             } else {
                 crate::model::LayerKind::Other
             };
+            let name = if h.name.trim().is_empty() {
+                format!("Layer {}", h.index)
+            } else {
+                h.name.clone()
+            };
             board.layers.push(crate::model::LayerInfo {
                 id: h.index,
-                name: h.name.clone(),
+                name,
                 kind,
                 side,
             });

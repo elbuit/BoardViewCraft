@@ -991,7 +991,13 @@ impl BoardViewApp {
             let v = &self.canvases.side(side).viewport;
             (v.center, v.scale)
         };
-        NavView { tab: self.tab, active: self.canvases.active, top: view(Side::Top), bottom: view(Side::Bottom) }
+        NavView {
+            tab: self.tab,
+            active: self.canvases.active,
+            top: view(Side::Top),
+            bottom: view(Side::Bottom),
+            scene: view(Side::Both),
+        }
     }
 
     /// Back (`forward == false`) or Forward in the selection history: restores the selection,
@@ -1018,7 +1024,9 @@ impl BoardViewApp {
             self.set_split_side(view.active);
         }
         self.canvases.active = view.active;
-        for (side, (center, scale)) in [(Side::Top, view.top), (Side::Bottom, view.bottom)] {
+        for (side, (center, scale)) in
+            [(Side::Top, view.top), (Side::Bottom, view.bottom), (Side::Both, view.scene)]
+        {
             let viewport = &mut self.canvases.side_mut(side).viewport;
             viewport.center = center;
             viewport.scale = scale;
@@ -1082,14 +1090,17 @@ impl BoardViewApp {
                 if !self.hidden_layers.remove(&id) {
                     self.hidden_layers.insert(id);
                 }
+                self.canvases.invalidate_caches();
             }
             T::ShowAllLayers => {
                 self.hidden_layers.clear();
+                self.canvases.invalidate_caches();
             }
             T::HideAllLayers => {
                 if let Some(board) = &self.board {
                     self.hidden_layers = board.layers.iter().map(|l| l.id).collect();
                 }
+                self.canvases.invalidate_caches();
             }
             T::PrefsChanged => {
                 self.canvases.invalidate_caches();
@@ -1447,6 +1458,11 @@ impl BoardViewApp {
 
         let schematic_available = self.pdf_viewer.is_loaded() || self.cad_schematic_viewer.is_loaded();
         self.canvases.scene.schematic_available = schematic_available;
+        self.canvases.scene.layer_hidden = self
+            .board
+            .as_ref()
+            .is_some_and(|b| Self::layer_side_hidden(b, &self.hidden_layers, Side::Both));
+        self.canvases.scene.hidden_layers = self.hidden_layers.clone();
         let mut zoom_delta = None;
         let is_active = self.scene_takes_input();
         let response = show_canvas(
@@ -1473,6 +1489,18 @@ impl BoardViewApp {
         if let Some(cache) = &self.both_scene {
             self.selected_pin_idx = self.selected_pin_idx.map(|i| cache.scene.original_pin(i));
             self.selected_via_idx = self.selected_via_idx.map(|i| cache.scene.original_via(i));
+            if let Some(dup_pin) = self.selected_pin_idx.and_then(|i| cache.scene.duplicate_pin(i)) {
+                if let Some(pin) = cache.scene.board.pins.get(dup_pin) {
+                    let vp = &self.canvases.scene.viewport;
+                    let screen_pos = vp.world_to_screen(pin.pos, area);
+                    let screen_r = (pin.radius as f32 * vp.scale).clamp(3.0, 40.0);
+                    ui.painter_at(area).circle_stroke(
+                        screen_pos,
+                        screen_r + 3.0,
+                        egui::Stroke::new(2.0, self.tokens.selection),
+                    );
+                }
+            }
         }
         if !is_active && canvas::activates_canvas(response.clicked(), response.secondary_clicked(), response.drag_started()) {
             self.canvases.scene_active = true;
@@ -1516,6 +1544,21 @@ impl BoardViewApp {
     }
 
     /// Draws the canvas of each `(side, rect)`, tracks the active canvas (last hovered or
+fn layer_side_hidden(board: &Board, hidden_layers: &std::collections::BTreeSet<usize>, side: Side) -> bool {
+    if board.layers.is_empty() || hidden_layers.is_empty() {
+        return false;
+    }
+    let any_visible = board.layers.iter().any(|l| {
+        let matches_side = match side {
+            Side::Top => l.side == Side::Top || l.side == Side::Both,
+            Side::Bottom => l.side == Side::Bottom || l.side == Side::Both,
+            Side::Both => true,
+        };
+        matches_side && !hidden_layers.contains(&l.id)
+    });
+    !any_visible
+}
+
     /// clicked) and applies a pending auto-fit to the real canvas rectangles.
     fn show_board_canvases(&mut self, ui: &mut Ui, rects: &[(Side, Rect)]) {
         let overlay_mode_active = self.side_panel_state.overlay_editing;
@@ -1523,7 +1566,14 @@ impl BoardViewApp {
         let schematic_available = self.pdf_viewer.is_loaded() || self.cad_schematic_viewer.is_loaded();
         for &(side, rect) in rects {
             let is_active = self.canvases.active == side && !self.scene_takes_input();
-            self.canvases.side_mut(side).schematic_available = schematic_available;
+            let layer_hidden = self
+                .board
+                .as_ref()
+                .is_some_and(|b| Self::layer_side_hidden(b, &self.hidden_layers, side));
+            let canvas_state = self.canvases.side_mut(side);
+            canvas_state.schematic_available = schematic_available;
+            canvas_state.layer_hidden = layer_hidden;
+            canvas_state.hidden_layers = self.hidden_layers.clone();
             let response = show_canvas(
                 ui,
                 rect,

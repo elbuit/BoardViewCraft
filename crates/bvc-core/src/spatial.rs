@@ -231,8 +231,8 @@ mod tests {
             Pin { id: 5, part_id: 0, name: "6".into(), pos: Point::new(1000.0, 1000.0), side: Side::Top, net_name: "N1".into(), radius: 10.0, ..Default::default() },
         ];
         let vias = vec![
-            Via { id: 0, pos: Point::new(500.0, 500.0), side: Side::Top, net_name: "N1".into(), radius: 8.0 },
-            Via { id: 1, pos: Point::new(750.0, 750.0), side: Side::Top, net_name: "N1".into(), radius: 8.0 },
+            Via { id: 0, pos: Point::new(500.0, 500.0), side: Side::Top, net_name: "N1".into(), radius: 8.0 , layer_id: None },
+            Via { id: 1, pos: Point::new(750.0, 750.0), side: Side::Top, net_name: "N1".into(), radius: 8.0 , layer_id: None },
         ];
 
         let grid = SpatialGrid::build(&pins, &vias, cell_size);

@@ -161,6 +161,7 @@ impl CadParser {
                             side,
                             net_name: current_nail_net.clone(),
                             radius: 8.0,
+                            layer_id: None,
                         });
                     }
                 }

@@ -468,6 +468,7 @@ impl TestLinkEngine {
                 pos: Point::new(x, y),
                 side,
                 radius: 8.0,
+                layer_id: None,
             }));
         }
         Ok(vias)

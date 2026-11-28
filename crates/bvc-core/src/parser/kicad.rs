@@ -643,6 +643,7 @@ impl FormatParser for KicadParser {
                 side: Side::Both,
                 net_name: via_net_name,
                 radius: (mm_to_mils(size_mm) * 0.5).max(1.0),
+                layer_id: None,
             });
         }
 

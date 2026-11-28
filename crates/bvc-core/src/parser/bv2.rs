@@ -176,6 +176,7 @@ impl FormatParser for Bv2Parser {
                             width: None,
                             height: None,
                             rotation_deg: 0.0,
+                            layer_id: None,
                         });
                         board.parts[part_id].pin_indices.push(pin_idx);
                     }
@@ -235,6 +236,7 @@ impl FormatParser for Bv2Parser {
                             width: None,
                             height: None,
                             rotation_deg: 0.0,
+                            layer_id: None,
                         });
                         board.parts[part_id].pin_indices.push(pin_idx);
                     }
@@ -422,6 +424,7 @@ impl FormatParser for PinListParser {
                 width: None,
                 height: None,
                 rotation_deg: 0.0,
+                layer_id: None,
             });
             board.parts[part_id].pin_indices.push(p_idx);
         }

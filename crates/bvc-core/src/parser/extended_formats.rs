@@ -133,6 +133,7 @@ impl FormatParser for SamsungCadParser {
                             width: None,
                             height: None,
                             rotation_deg: 0.0,
+                            layer_id: None,
                         });
                         board.parts[part_id].pin_indices.push(pin_idx);
                     }
@@ -154,6 +155,7 @@ impl FormatParser for SamsungCadParser {
                             side,
                             net_name: current_via_net.clone(),
                             radius: 12.0,
+                            layer_id: None,
                         });
                     }
                 }
@@ -316,6 +318,7 @@ impl FormatParser for MentorNeutralParser {
                             width: None,
                             height: None,
                             rotation_deg: 0.0,
+                            layer_id: None,
                         });
                         board.parts[part_id].pin_indices.push(p_idx);
                     }
@@ -458,6 +461,7 @@ impl FormatParser for TeboIctParser {
                                 width: None,
                                 height: None,
                                 rotation_deg: 0.0,
+                                layer_id: None,
                             });
                             board.parts[part_id].pin_indices.push(p_idx);
                         }

@@ -118,6 +118,11 @@ impl BothFacesScene {
         idx.checked_sub(self.pin_count).and_then(|k| self.pin_dups.get(k).copied()).unwrap_or(idx)
     }
 
+    /// The bottom-face duplicate scene index for a through-hole pin, if any.
+    pub fn duplicate_pin(&self, real_idx: usize) -> Option<usize> {
+        self.pin_dups.iter().position(|&orig| orig == real_idx).map(|k| self.pin_count + k)
+    }
+
     /// The real via behind scene via `idx` (itself unless it is a bottom-face duplicate).
     pub fn original_via(&self, idx: usize) -> usize {
         idx.checked_sub(self.via_count).and_then(|k| self.via_dups.get(k).copied()).unwrap_or(idx)
@@ -148,7 +153,7 @@ mod tests {
         b.pins.push(Pin { id: 0, part_id: 0, name: "1".into(), pos: Point::new(20.0, 25.0), side: Side::Top, net_name: "A".into(), ..Default::default() });
         b.pins.push(Pin { id: 1, part_id: 1, name: "1".into(), pos: Point::new(20.0, 25.0), side: Side::Bottom, net_name: "A".into(), rotation_deg: 90.0, ..Default::default() });
         b.pins.push(Pin { id: 2, part_id: 0, name: "2".into(), pos: Point::new(10.0, 10.0), side: Side::Both, net_name: "B".into(), ..Default::default() });
-        b.vias.push(Via { id: 0, pos: Point::new(70.0, 40.0), side: Side::Both, net_name: "B".into(), radius: 2.0 });
+        b.vias.push(Via { id: 0, pos: Point::new(70.0, 40.0), side: Side::Both, net_name: "B".into(), radius: 2.0 , layer_id: None });
         b.rebuild_indices();
         b
     }
@@ -188,6 +193,8 @@ mod tests {
         assert_eq!(b.vias[1].pos, Point::new(30.0, -30.0));
         assert_eq!(scene.original_pin(3), 2);
         assert_eq!(scene.original_pin(1), 1);
+        assert_eq!(scene.duplicate_pin(2), Some(3));
+        assert_eq!(scene.duplicate_pin(1), None);
         assert_eq!(scene.original_via(1), 0);
         // Nets see both copies; part lookups still work.
         assert_eq!(b.get_net("B").expect("net").pin_indices.len(), 2);

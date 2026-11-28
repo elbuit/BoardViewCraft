@@ -211,6 +211,7 @@ impl FormatParser for EagleParser {
                                 side: Side::Both,
                                 net_name: current_signal.clone(),
                                 radius: (drill * 0.5).max(0.2),
+                                layer_id: None,
                             });
                         }
                         b"wire" => {
@@ -317,6 +318,7 @@ impl FormatParser for EagleParser {
                         width: Some(pad.width),
                         height: Some(pad.height),
                         rotation_deg: pad.rot_deg + elem.rot_deg,
+                        layer_id: None,
                     });
                     board.parts[part_id].pin_indices.push(pin_id);
                 }

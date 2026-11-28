@@ -163,6 +163,7 @@ impl CpdParser {
                             pos: Point::new(x_raw * unit_scale, y_raw * unit_scale),
                             side: Side::Top,
                             radius: 8.0,
+                            layer_id: None,
                         });
                     }
                 }

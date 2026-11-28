@@ -146,6 +146,7 @@ impl FormatParser for Ipc356Parser {
                     side: Side::Both,
                     net_name: net,
                     radius: (pad_w * 0.5).max(0.2),
+                    layer_id: None,
                 });
                 continue;
             }
@@ -190,6 +191,7 @@ impl FormatParser for Ipc356Parser {
                 width: Some(pad_w),
                 height: Some(pad_height),
                 rotation_deg: rot,
+                layer_id: None,
             });
             board.parts[part_id].pin_indices.push(pin_id);
         }

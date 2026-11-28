@@ -147,6 +147,7 @@ impl AltiumParser {
                         width: Some(w),
                         height: Some(h),
                         rotation_deg: rot,
+                        layer_id: None,
                     });
                     board.parts[part_id].pin_indices.push(pin_id);
                 }

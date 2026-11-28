@@ -284,6 +284,8 @@ pub struct Part {
     pub outline: Vec<Point>,
     /// Placement rotation in degrees (counter-clockwise, board coordinates).
     pub rotation_deg: f64,
+    /// Optional physical layer index from `Board::layers`.
+    pub layer_id: Option<usize>,
 }
 
 impl Part {
@@ -315,6 +317,8 @@ pub struct Pin {
     pub height: Option<f64>,
     /// Pad rotation in degrees (counter-clockwise, board coordinates); dimensions stay local.
     pub rotation_deg: f64,
+    /// Optional physical layer index from `Board::layers`.
+    pub layer_id: Option<usize>,
 }
 
 impl Pin {
@@ -385,6 +389,8 @@ pub struct Via {
     pub side: Side,
     pub net_name: String,
     pub radius: f64,
+    /// Optional physical layer index from `Board::layers`.
+    pub layer_id: Option<usize>,
 }
 
 /// Represents an electrical net connecting multiple pins and vias.

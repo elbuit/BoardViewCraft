@@ -120,6 +120,7 @@ impl BrdParser {
                         pos: Point::new(x, y),
                         side,
                         radius: 8.0,
+                        layer_id: None,
                     });
 
                     // Also synthesize pin for the part if net prefixes with refdes or attach to parts

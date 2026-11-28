@@ -175,6 +175,7 @@ impl FzZlibParser {
                                 pos: Point::new(x_raw * scale, y_raw * scale),
                                 side: Side::Top,
                                 radius: 8.0,
+                                layer_id: None,
                             });
                         }
                     }

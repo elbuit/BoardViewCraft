@@ -232,6 +232,7 @@ impl FormatParser for SpecctraParser {
                                         width: Some(6.0),
                                         height: Some(6.0),
                                         rotation_deg: rot_deg,
+                                        layer_id: None,
                                     });
                                     board.parts[part_id].pin_indices.push(pin_id);
                                 }

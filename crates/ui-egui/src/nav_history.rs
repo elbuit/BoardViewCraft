@@ -32,6 +32,7 @@ pub struct NavView {
     pub active: Side,
     pub top: (Point, f32),
     pub bottom: (Point, f32),
+    pub scene: (Point, f32),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -294,7 +295,13 @@ mod tests {
         assert!(!NavSelection { net: Some("GND".into()), ..Default::default() }.is_empty());
     }
     fn view(x: f64) -> NavView {
-        NavView { tab: BoardTab::Top, active: Side::Top, top: (Point { x, y: 0.0 }, 1.0), bottom: (Point::ZERO, 1.0) }
+        NavView {
+            tab: BoardTab::Top,
+            active: Side::Top,
+            top: (Point { x, y: 0.0 }, 1.0),
+            bottom: (Point::ZERO, 1.0),
+            scene: (Point::ZERO, 1.0),
+        }
     }
 
     fn part(i: usize) -> NavSelection {

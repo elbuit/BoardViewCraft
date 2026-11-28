@@ -472,6 +472,10 @@ pub struct CanvasState {
     pub toggle_pinned_net: Option<String>,
     /// Whether a PDF or CAD schematic is loaded; gates the "show in schematic" menu entries.
     pub schematic_available: bool,
+    /// When true, pins and vias on this canvas side are hidden by Layer Mode.
+    pub layer_hidden: bool,
+    /// Layer IDs hidden by the toolbar layer selector.
+    pub hidden_layers: std::collections::BTreeSet<usize>,
     pub measurement: MeasurementTool,
 }
 
@@ -513,6 +517,8 @@ impl Default for CanvasState {
     fn default() -> Self {
         Self {
             viewport: Viewport::default(),
+            layer_hidden: false,
+            hidden_layers: std::collections::BTreeSet::new(),
             hovered_pin: None,
             hovered_via: None,
             cached_meshes: Vec::new(),
@@ -996,11 +1002,15 @@ pub fn show_canvas(
         if let Some(b) = board {
             let world_pos = vp.screen_to_world(hover_pos, rect);
             let hit_tolerance = (15.0 / vp.scale) as f64;
-            if prefs.show_pins {
-                current_hover_pin = b.find_pin_near(world_pos, vp.side, hit_tolerance);
+            if prefs.show_pins && !canvas_state.layer_hidden {
+                current_hover_pin = b.find_pin_near(world_pos, vp.side, hit_tolerance).filter(|&idx| {
+                    !b.pins[idx].layer_id.is_some_and(|id| canvas_state.hidden_layers.contains(&id))
+                });
             }
-            if current_hover_pin.is_none() && prefs.show_vias {
-                current_hover_via = b.find_via_near(world_pos, vp.side, hit_tolerance);
+            if current_hover_pin.is_none() && prefs.show_vias && !canvas_state.layer_hidden {
+                current_hover_via = b.find_via_near(world_pos, vp.side, hit_tolerance).filter(|&idx| {
+                    !b.vias[idx].layer_id.is_some_and(|id| canvas_state.hidden_layers.contains(&id))
+                });
             }
         }
     }
@@ -1211,6 +1221,8 @@ pub fn show_canvas(
 
         // Rebuilt meshes have no hover: the hovered pin or via is drawn by the overlay below.
         let view = vp.clone();
+        let layer_hidden = canvas_state.layer_hidden;
+        let hidden_layers = canvas_state.hidden_layers.clone();
         let sync = sync_board_meshes(canvas_state, current_key, &view, rect, |coverage| {
             generate_board_meshes_in(
                 b,
@@ -1231,13 +1243,14 @@ pub fn show_canvas(
                 prefs.net_lines_dashed,
                 prefs.cross_layer_transparency,
                 prefs.show_opposite_elements,
-                prefs.show_vias,
+                prefs.show_vias && !layer_hidden,
                 prefs.show_unnamed_vias,
-                prefs.show_pins,
+                prefs.show_pins && !layer_hidden,
                 prefs.show_board_hatching,
                 prefs.highlight_gnd_pins,
                 prefs.highlight_obdata_pins,
                 prefs.active_pcb_color_components(),
+                &hidden_layers,
             )
         });
         let vp = &canvas_state.viewport;
@@ -2302,6 +2315,7 @@ pub fn generate_board_meshes(
         true,
         false,
         color_components,
+        &std::collections::BTreeSet::new(),
     )
 }
 
@@ -2334,6 +2348,7 @@ pub fn generate_board_meshes_in(
     highlight_gnd_pins: bool,
     highlight_obdata_pins: bool,
     color_components: bool,
+    hidden_layers: &std::collections::BTreeSet<usize>,
 ) -> Vec<Mesh> {
     let mut new_meshes = Vec::new();
     let visible_world = cull_world;
@@ -2454,6 +2469,9 @@ pub fn generate_board_meshes_in(
 
             // Global via visibility check (unless selected/hovered/pinned)
             if !show_vias && !is_active {
+                return false;
+            }
+            if via.layer_id.is_some_and(|id| hidden_layers.contains(&id)) && !is_active {
                 return false;
             }
 
@@ -2597,6 +2615,9 @@ pub fn generate_board_meshes_in(
 
             // Global pin visibility check (unless selected/hovered/net-active/pinned)
             if !show_pins && !is_active {
+                return false;
+            }
+            if pin.layer_id.is_some_and(|id| hidden_layers.contains(&id)) && !is_active {
                 return false;
             }
 
@@ -3302,6 +3323,7 @@ mod tests {
                 side: Side::Both,
                 net_name: "GND".into(),
                 radius: 12.0,
+                layer_id: None,
             });
         }
 
@@ -3467,7 +3489,7 @@ mod tests {
         for (i, x) in [0.0, 100.0].into_iter().enumerate() {
             board.pins.push(Pin { id: i, part_id: 0, pos: Point::new(x, 0.0), radius: 10.0, net_name: "N1".into(), ..Default::default() });
         }
-        board.vias.push(Via { pos: Point::new(50.0, 50.0), radius: 8.0, net_name: "N1".into(), id: 0, side: Side::Top });
+        board.vias.push(Via { pos: Point::new(50.0, 50.0), radius: 8.0, net_name: "N1".into(), id: 0, side: Side::Top , layer_id: None });
         board.rebuild_indices();
         board
     }
@@ -3484,6 +3506,7 @@ mod tests {
             generate_board_meshes_in(
                 board, vp, rect, coverage, &Tokens::DARK, selected_pin, None, None, None, &empty_pinned, None, None, &mut renderer,
                 true, ViaDisplayMode::Web, false, 0.60, false, true, false, true, true, true, false, false,
+                &std::collections::BTreeSet::new(),
             )
         })
     }
@@ -3559,6 +3582,7 @@ mod tests {
         let fresh = generate_board_meshes_in(
             &board, &vp, rect, coverage, &Tokens::DARK, None, None, None, None, &Default::default(), None, None, &mut Renderer::new(),
             true, ViaDisplayMode::Web, false, 0.60, false, true, false, true, true, true, false, false,
+            &std::collections::BTreeSet::new(),
         );
         // Pads have true size, so the re-mapped pad mesh (the last one) equals a fresh one.
         let (remapped, fresh) = (state.cached_meshes.last().unwrap(), fresh.last().unwrap());
@@ -3579,6 +3603,7 @@ mod tests {
             let meshes = generate_board_meshes_in(
                 &board, vp, rect, mesh_coverage(vp, rect), &Tokens::DARK, None, None, None, None, &Default::default(), None, None,
                 &mut Renderer::new(), true, ViaDisplayMode::Web, false, 0.60, false, false, false, true, true, true, false, false,
+                &std::collections::BTreeSet::new(),
             );
             meshes.last().unwrap().vertices.iter().map(|v| v.pos).collect()
         };
@@ -3604,6 +3629,7 @@ mod tests {
             generate_board_meshes_in(
                 &board, vp, rect, mesh_coverage(vp, rect), &Tokens::DARK, None, None, None, None, &Default::default(), None, None,
                 &mut Renderer::new(), true, ViaDisplayMode::Web, false, 0.60, false, true, false, true, true, true, false, false,
+                &std::collections::BTreeSet::new(),
             )
             .iter()
             .map(|m| m.vertices.len())
@@ -4024,6 +4050,7 @@ mod tests {
             side: Side::Both,
             net_name: "TEST_NET".into(),
             radius: 8.0,
+            layer_id: None,
         });
         board.vias.push(Via {
             id: 1,
@@ -4031,6 +4058,7 @@ mod tests {
             side: Side::Both,
             net_name: "TEST_NET".into(),
             radius: 8.0,
+            layer_id: None,
         });
         board.rebuild_indices();
 
@@ -4393,6 +4421,7 @@ mod tests {
             &board, &vp, canvas_rect, view_cull_rect(&vp, canvas_rect), &tokens_olive,
             None, None, None, None, &Default::default(), None, None, &mut renderer,
             false, ViaDisplayMode::Web, false, 0.60, false, true, false, true, false, false, false, true,
+            &std::collections::BTreeSet::new(),
         );
         assert!(
             !meshes_no_gnd_hl.iter().any(|m| m.vertices.iter().any(|v| v.color == tokens_olive.pin_ground)),
@@ -4489,6 +4518,7 @@ mod tests {
             height: Some(50.0),
             rotation_deg: 208.6,
             shape: bvc_core::model::PadShape::Rect,
+            layer_id: None,
         });
         board.pins.push(Pin {
             id: 1,
@@ -4502,6 +4532,7 @@ mod tests {
             height: Some(50.0),
             rotation_deg: 208.6,
             shape: bvc_core::model::PadShape::Rect,
+            layer_id: None,
         });
         board.rebuild_indices();
 
@@ -4605,6 +4636,7 @@ mod tests {
             &board, &vp, canvas_rect, view_cull_rect(&vp, canvas_rect), &tokens,
             None, None, None, None, &pinned_nets, None, None, &mut renderer,
             false, ViaDisplayMode::Web, false, 0.60, false, true, false, true, false, false, false, false,
+            &std::collections::BTreeSet::new(),
         );
 
         let has_sda_color = meshes.iter().any(|m| m.vertices.iter().any(|v| v.color == color_sda));
@@ -4617,6 +4649,7 @@ mod tests {
             &board, &vp, canvas_rect, view_cull_rect(&vp, canvas_rect), &tokens,
             None, None, None, Some("NET_SDA"), &pinned_nets, None, None, &mut renderer,
             false, ViaDisplayMode::Web, false, 0.60, false, true, false, true, false, false, false, false,
+            &std::collections::BTreeSet::new(),
         );
         let has_active_hl = meshes_sel.iter().any(|m| m.vertices.iter().any(|v| v.color == tokens.pin_highlight_cur_side));
         let has_scl_still = meshes_sel.iter().any(|m| m.vertices.iter().any(|v| v.color == color_scl));
@@ -4675,6 +4708,7 @@ mod tests {
             &board, &vp, canvas_rect, view_cull_rect(&vp, canvas_rect), &tokens,
             None, None, Some(0), None, &pinned_nets, None, None, &mut renderer,
             false, ViaDisplayMode::Web, false, 0.60, false, true, false, true, false, false, false, false,
+            &std::collections::BTreeSet::new(),
         );
         let part_has_selection_color = meshes_part_selected.iter().any(|m| m.vertices.iter().any(|v| v.color == tokens.selection));
         assert!(part_has_selection_color, "When part alone is selected, its body must use tokens.selection");
@@ -4684,6 +4718,7 @@ mod tests {
             &board, &vp, canvas_rect, view_cull_rect(&vp, canvas_rect), &tokens,
             Some(0), None, Some(0), Some("GND"), &pinned_nets, None, None, &mut renderer,
             false, ViaDisplayMode::Web, false, 0.60, false, true, false, true, false, false, false, false,
+            &std::collections::BTreeSet::new(),
         );
         let body_mesh = &meshes_pin_selected[1]; // index 0 is outline/substrate, index 1 is bodies_mesh
         let body_has_selection_color = body_mesh.vertices.iter().any(|v| v.color == tokens.selection);

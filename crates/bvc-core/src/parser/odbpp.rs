@@ -407,6 +407,7 @@ impl FormatParser for OdbppParser {
                                 width: Some(0.8),
                                 height: Some(0.8),
                                 rotation_deg: rot_deg,
+                                layer_id: None,
                             });
                             board.parts[part_id].pin_indices.push(pin_id);
                         }

@@ -285,6 +285,7 @@ impl BvrParser {
                     pos: Point::new(x as f64, y as f64),
                     side,
                     radius: 8.0,
+                    layer_id: None,
                 });
             }
         }
@@ -456,6 +457,7 @@ impl BvrParser {
                                 side,
                                 net_name: net_name.to_string(),
                                 radius: 8.0,
+                                layer_id: None,
                             });
                         }
                     }
