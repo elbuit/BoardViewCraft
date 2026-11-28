@@ -24,6 +24,8 @@ BoardViewCraft is an open-source boardview and schematic inspection workbench bu
   - Automatically detects vertical boards and PCIe edge connectors, rotating them to comfortable landscape orientation with PCIe connectors positioned at the bottom.
 - **Unified Quick View & Pads Controls**:
   - Consolidated view toggles (vias, pins, test points, substrate hatching) and pad styling into a single streamlined toolbar menu.
+- **Physical Layer Selector & Per-Layer Filtering**:
+  - Toolbar layer popup listing physical layers (`TVW`, `KiCad`, `ODB++`) with per-layer visibility toggles, Show All / Hide All actions, and per-layer pin/via filtering.
 - **Fast Canvas**: Parallel spatial grid queries (`Rayon`) and hardware-accelerated tessellation (`Lyon`). Cached geometry meshes are re-mapped during pan/zoom for 60+ FPS navigation on dense PCBs with tens of thousands of pins and vias.
 - **Quick Navigation Toolbar**:
   - History back/forward navigation (`<` / `>`) tracking inspected parts and nets.
@@ -50,7 +52,7 @@ BoardViewCraft is an open-source boardview and schematic inspection workbench bu
 - **Schematic PDF Viewer**:
   - Tiled multi-threaded rendering of zoomed pages, background text indexing, and vertical scrubber slider with preview badge for instant page jumping.
   - Bidirectional cross-probing: clicking a part or net on the board navigates to the schematic, and clicking references in the PDF navigates and centers the PCB.
-  - Wheel scrolling for clean page turning and `Ctrl + Wheel` / pinch for precision zooming.
+  - Direct wheel scrolling and pinch gestures for precision zooming.
 - **Vector CAD Schematics**:
   - Native vector parsing and rendering for KiCad (`.kicad_sch`) and Eagle (`.sch`) files.
   - Sheet switching, symbol graphics, net label inspection, and cross-probing.
