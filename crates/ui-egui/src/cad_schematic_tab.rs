@@ -96,7 +96,12 @@ pub fn show_cad_schematic_tab(
     }
     let zoom_delta = ui.input(|i| i.zoom_delta());
     if zoom_delta != 1.0 {
-        viewer.zoom = (viewer.zoom * zoom_delta).clamp(0.05, 100.0);
+        let old_zoom = viewer.zoom;
+        let new_zoom = (old_zoom * zoom_delta).clamp(0.05, 100.0);
+        let factor = new_zoom / old_zoom;
+        let pivot = response.hover_pos().unwrap_or_else(|| available_rect.center()) - available_rect.min;
+        viewer.pan = pivot * (1.0 - factor) + viewer.pan * factor;
+        viewer.zoom = new_zoom;
     }
 
     let painter = ui.painter_at(available_rect);
