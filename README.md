@@ -41,6 +41,7 @@ BoardViewCraft is an open-source boardview and schematic inspection workbench bu
   ![BoardViewCraft: Split view with board layout on the left, PDF schematic on the right with page scrubber, and side panel](docs/screenshots/boardviewcraft-v020.png)
 - **Readable Board Rendering & Visual Flight Lines**:
   - Filled part bodies, component outlines, pin names, and physical pad geometries (round, rectangular, rotated) read from GenCAD `$PADS` and CAD records.
+  - GenCAD board outlines built only from geometry placed directly under `$BOARD` (silkscreen `ARTWORK` is ignored, falling back to the pin bounds), and mechanical pseudo-parts such as mounting-hole sets drawn as holes only, without a board-sized body.
   - Clean pin selection: clicking an individual pin highlights only that pin and its connected net, without tinting the parent component body.
   - Accurate rotated component body outlines automatically synthesized for diagonal components (e.g. 45° or custom-angled parts) when file formats omit vector contours.
   - Radial and web net flight lines showing all connected pins on selected nets.
