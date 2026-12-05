@@ -1026,6 +1026,7 @@ impl XzzParser {
                 outline: Vec::new(),
                 rotation_deg: part_rot,
                 layer_id: None,
+                body_hidden: false,
             });
         }
 

@@ -2413,7 +2413,8 @@ pub fn generate_board_meshes_in(
         .parts
         .par_iter()
         .filter(|part| {
-            part.side.visible_on(vp.side)
+            !part.body_hidden
+                && part.side.visible_on(vp.side)
                 && part.bounding_box.is_some_and(|bbox| bbox.intersects(&visible_world))
         })
         .fold(

@@ -286,6 +286,9 @@ pub struct Part {
     pub rotation_deg: f64,
     /// Optional physical layer index from `Board::layers`.
     pub layer_id: Option<usize>,
+    /// True for mechanical pseudo-parts (e.g. a mounting-hole set): their pins are kept, but the body
+    /// is neither drawn nor picked.
+    pub body_hidden: bool,
 }
 
 impl Part {

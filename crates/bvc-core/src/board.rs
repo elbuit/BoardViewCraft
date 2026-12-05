@@ -488,7 +488,7 @@ impl Board {
         let mut best_area = f64::INFINITY;
 
         for (idx, part) in self.parts.iter().enumerate() {
-            if !part.side.visible_on(view_side) {
+            if part.body_hidden || !part.side.visible_on(view_side) {
                 continue;
             }
             if let Some(bbox) = &part.bounding_box {

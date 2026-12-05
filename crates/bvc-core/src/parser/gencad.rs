@@ -297,6 +297,8 @@ impl FormatParser for GenCadParser {
         // Inside $BOARD, ARTWORK/CUTOUT/MASK open a sub-block that owns the geometry after it;
         // only geometry placed directly under $BOARD is the board outline (as in OpenBoardView).
         let mut in_board_subblock = false;
+        // Parts with no body artwork whose pins are all unconnected or grounded; see `hide_mechanical_bodies`.
+        let mut mechanical_candidates: Vec<usize> = Vec::new();
 
         let mut current_section = "";
         let mut current_shape_name: Option<String> = None;
@@ -792,6 +794,7 @@ impl FormatParser for GenCadParser {
             }
             mfg_code.push_str(&comp.shape_name);
 
+            let first_pin_id = board.pins.len();
             board.parts.push(Part {
                 id: part_id,
                 name: comp.name.clone(),
@@ -875,6 +878,10 @@ impl FormatParser for GenCadParser {
                 // No closed artwork: the body is the pads' extent plus a small margin.
                 bounds = bounds.expand(FALLBACK_BODY_MARGIN);
                 outline = rectangle(&bounds);
+                let mut part_pins = board.pins[first_pin_id..].iter();
+                if first_pin_id < board.pins.len() && part_pins.all(|p| p.net_name.starts_with("NC@") || crate::is_ground_net(&p.net_name)) {
+                    mechanical_candidates.push(part_id);
+                }
             }
             let part = &mut board.parts[part_id];
             part.bounding_box = Some(bounds);
@@ -921,7 +928,29 @@ impl FormatParser for GenCadParser {
             }
         }
 
+        hide_mechanical_bodies(&mut board, &mechanical_candidates);
+
         board.rebuild_indices();
         Ok(board)
+    }
+}
+
+/// Hides the body of mechanical pseudo-parts, such as a shape that groups the board's mounting holes:
+/// no body artwork, every pin unconnected or grounded (screw holes), and a pad extent covering a large share of the board.
+/// Their fallback body would otherwise be a box over most of the board (FlexBV does not draw it either).
+fn hide_mechanical_bodies(board: &mut Board, candidates: &[usize]) {
+    const MAX_BOARD_SHARE: f64 = 0.25;
+    let Some(board_rect) = Rect::from_points(&board.outline_polygon) else { return };
+    let board_area = board_rect.width() * board_rect.height();
+    if board_area <= 0.0 {
+        return;
+    }
+    for &part_id in candidates {
+        let part = &mut board.parts[part_id];
+        if let Some(bbox) = part.bounding_box {
+            if bbox.width() * bbox.height() > MAX_BOARD_SHARE * board_area {
+                part.body_hidden = true;
+            }
+        }
     }
 }
