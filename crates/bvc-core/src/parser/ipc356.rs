@@ -129,14 +129,9 @@ impl FormatParser for Ipc356Parser {
             let x = x_str.parse::<f64>().unwrap_or(0.0) * scale;
             let y = y_str.parse::<f64>().unwrap_or(0.0) * scale;
 
-            // Optional pad size & rotation
+            // Optional pad size (rotation is read below as `rot`)
             let pad_w = line.get(57..62).and_then(|s| s.trim().trim_start_matches('X').trim().parse::<f64>().ok()).unwrap_or(40.0) * scale;
             let pad_h = line.get(62..67).and_then(|s| s.trim().trim_start_matches('Y').trim().parse::<f64>().ok()).unwrap_or(0.0) * scale;
-            let rotation_deg = line
-                .get(67..)
-                .and_then(|s| s.trim().strip_prefix('R'))
-                .and_then(|s| s.trim().parse::<f64>().ok())
-                .unwrap_or(0.0);
 
             if refdes.eq_ignore_ascii_case("VIA") {
                 let via_id = board.vias.len();
