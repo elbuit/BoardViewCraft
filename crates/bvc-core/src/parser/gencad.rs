@@ -294,6 +294,9 @@ impl FormatParser for GenCadParser {
         let mut components: Vec<ComponentDef> = Vec::new();
         let mut signals_cache: BTreeMap<(String, String), String> = BTreeMap::new(); // (comp_name, pin_name) -> net_name
         let mut outline_segments: Vec<(Point, Point)> = Vec::new();
+        // Inside $BOARD, ARTWORK/CUTOUT/MASK open a sub-block that owns the geometry after it;
+        // only geometry placed directly under $BOARD is the board outline (as in OpenBoardView).
+        let mut in_board_subblock = false;
 
         let mut current_section = "";
         let mut current_shape_name: Option<String> = None;
@@ -314,7 +317,10 @@ impl FormatParser for GenCadParser {
                 match sec_upper.as_str() {
                     "$HEADER" => { current_section = "HEADER"; }
                     "$ENDHEADER" => { current_section = ""; }
-                    "$BOARD" => { current_section = "BOARD"; }
+                    "$BOARD" => {
+                        current_section = "BOARD";
+                        in_board_subblock = false;
+                    }
                     "$ENDBOARD" => { current_section = ""; }
                     "$PADS" => { current_section = "PADS"; }
                     "$ENDPADS" => { current_section = ""; }
@@ -392,6 +398,13 @@ impl FormatParser for GenCadParser {
                         continue;
                     }
                     let cmd = tokens[0].to_ascii_uppercase();
+                    if matches!(cmd.as_str(), "ARTWORK" | "CUTOUT" | "MASK") {
+                        in_board_subblock = true;
+                        continue;
+                    }
+                    if in_board_subblock {
+                        continue;
+                    }
                     match cmd.as_str() {
                         "LINE" => {
                             // LINE x1 y1 x2 y2
