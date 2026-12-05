@@ -14,6 +14,7 @@ mod pdf_tab;
 pub mod schematic_viewer;
 mod cad_schematic_tab;
 mod measurement_dialog;
+mod fz_key_dialog;
 mod preferences;
 mod render;
 mod side_panel;
@@ -28,6 +29,7 @@ use canvas::{BoardCanvases, show_canvas};
 use file_filter::AddFilterAnyCase;
 use keymap::{Action, Keymap};
 use measurement_dialog::PinMeasurementDialog;
+use fz_key_dialog::{FzKeyDialog, KeyError, PendingKeyedFile};
 use nav_history::{NavSelection, NavView, Navigation};
 use overlay::OverlayManager;
 use overlay_align::AlignmentSession;
@@ -163,6 +165,8 @@ pub struct BoardViewApp {
     // Technician notes and reference measurements
     notes_store: bvc_core::BoardNotesStore,
     pin_measurement_dialog: PinMeasurementDialog,
+    /// Open while an encrypted `.fz` board waits for its key.
+    fz_key_dialog: FzKeyDialog,
 
     /// Back/Forward history of selections and the views they were seen in.
     nav: Navigation,
@@ -214,6 +218,7 @@ impl Default for BoardViewApp {
             cad_schematic_viewer: schematic_viewer::CadSchematicViewer::default(),
             notes_store: bvc_core::BoardNotesStore::default(),
             pin_measurement_dialog: PinMeasurementDialog::default(),
+            fz_key_dialog: FzKeyDialog::default(),
             nav: Navigation::default(),
             toolbar_state: toolbar::ToolbarState::default(),
             hidden_layers: std::collections::BTreeSet::new(),
@@ -260,7 +265,8 @@ impl BoardViewApp {
     fn restored(preferences: Preferences, tokens: Tokens) -> Self {
         // No schematic is open yet: a PDF tab saved last time starts on Top.
         let tab = preferences.board_tab.at_startup(false);
-        let mut app = Self { preferences, tokens, ..Self::default() };
+        let parser_registry = Arc::new(ParserRegistry::with_fz_key(preferences.fz_key()));
+        let mut app = Self { preferences, tokens, parser_registry, ..Self::default() };
         app.set_tab(tab);
         app.save_prefs_pending = false;
         app
@@ -276,7 +282,30 @@ impl BoardViewApp {
             }
             Err(err) => {
                 self.status_msg = format!("Failed to open {filename}: {err}");
+                if matches!(err, bvc_core::ParseError::KeyRequired { .. }) {
+                    let file = PendingKeyedFile { filename: filename.to_string(), data: data.to_vec(), path: None };
+                    self.fz_key_dialog.open(file, None);
+                }
                 false
+            }
+        }
+    }
+
+    /// Reopens the file that needed a key with the key entered in the `.fz` key dialog. The key
+    /// is saved only when it opens the file; otherwise the dialog opens again saying so.
+    fn apply_fz_key(&mut self, key: bvc_core::parser::fz::FzKey, file: PendingKeyedFile) {
+        self.parser_registry = Arc::new(ParserRegistry::with_fz_key(Some(key)));
+        let loaded = match &file.path {
+            Some(path) => self.open_file_from_path(path),
+            None => self.load_file(&file.filename, &file.data),
+        };
+        if loaded {
+            self.preferences.fz_key = Some(key.to_vec());
+            self.save_prefs_pending = true;
+        } else {
+            self.parser_registry = Arc::new(ParserRegistry::with_fz_key(self.preferences.fz_key()));
+            if self.fz_key_dialog.is_open() {
+                self.fz_key_dialog.error = Some(KeyError::WrongKey);
             }
         }
     }
@@ -432,7 +461,8 @@ impl BoardViewApp {
         canvas::Rotation::Deg0
     }
 
-    pub fn open_file_from_path(&mut self, path: &std::path::Path) {
+    /// Opens a board file from disk. Returns whether the board was loaded.
+    pub fn open_file_from_path(&mut self, path: &std::path::Path) -> bool {
         match std::fs::read(path) {
             Ok(bytes) => {
                 let name = path
@@ -440,7 +470,10 @@ impl BoardViewApp {
                     .and_then(|n| n.to_str())
                     .unwrap_or("board.cad");
                 if !self.load_file(name, &bytes) {
-                    return;
+                    if let Some(pending) = self.fz_key_dialog.pending.as_mut() {
+                        pending.path = Some(path.to_path_buf());
+                    }
+                    return false;
                 }
                 self.board_path = Some(path.to_path_buf());
                 self.preferences.add_recent_file(path.to_path_buf());
@@ -463,9 +496,11 @@ impl BoardViewApp {
                 } else if let Some(pdf_candidate) = find_matching_schematic_pdf(path) {
                     self.pending_schematic_prompt = Some(pdf_candidate);
                 }
+                true
             }
             Err(err) => {
                 self.status_msg = format!("Could not open {}: {err}", path.display());
+                false
             }
         }
     }
@@ -2425,6 +2460,10 @@ impl eframe::App for BoardViewApp {
 
         about::show_about_window(ui.ctx(), &mut self.about_open, &self.tokens, lang);
 
+        if let Some((key, file)) = self.fz_key_dialog.show(ui.ctx(), &self.tokens, lang) {
+            self.apply_fz_key(key, file);
+        }
+
         // Pin Measurement modal dialog
         if self.pin_measurement_dialog.show(ui.ctx(), self.board.as_ref(), &mut self.notes_store, &self.tokens, lang, self.preferences.measurement_tolerance_pct) {
             if let Some(ref filename) = self.filename {
@@ -2658,6 +2697,7 @@ mod focus_tests {
             cad_schematic_viewer: schematic_viewer::CadSchematicViewer::default(),
             notes_store: bvc_core::BoardNotesStore::default(),
             pin_measurement_dialog: PinMeasurementDialog::default(),
+            fz_key_dialog: FzKeyDialog::default(),
             nav: Navigation::default(),
             toolbar_state: toolbar::ToolbarState::default(),
             hidden_layers: std::collections::BTreeSet::new(),
@@ -3247,5 +3287,78 @@ mod tab_tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod fz_key_tests {
+    use super::*;
+    use bvc_core::parser::fz::DEFAULT_FZ_KEY;
+
+    /// Bytes that no key decrypts into an FZ container.
+    fn undecryptable() -> Vec<u8> {
+        (0u8..64).map(|i| i.wrapping_mul(37).wrapping_add(11)).collect()
+    }
+
+    /// Well formed (FZ parity holds) but not the real key: words 0 and 3 share their parity.
+    fn wrong_key() -> bvc_core::parser::fz::FzKey {
+        let mut key = DEFAULT_FZ_KEY;
+        key.swap(0, 3);
+        key
+    }
+
+    fn app() -> BoardViewApp {
+        BoardViewApp { parser_registry: Arc::new(ParserRegistry::default()), ..BoardViewApp::default() }
+    }
+
+    #[test]
+    fn encrypted_fz_no_key_opens_the_key_dialog() {
+        let mut app = app();
+        assert!(!app.load_file("board.fz", &undecryptable()));
+        let pending = app.fz_key_dialog.pending.as_ref().expect("key dialog open");
+        assert_eq!(pending.filename, "board.fz");
+        assert_eq!(pending.data, undecryptable());
+        assert_eq!(app.fz_key_dialog.error, None);
+    }
+
+    #[test]
+    fn other_load_errors_do_not_open_the_key_dialog() {
+        let mut app = app();
+        assert!(!app.load_file("board.xyz", b"not a board"));
+        assert!(!app.fz_key_dialog.is_open());
+    }
+
+    #[test]
+    fn wrong_key_reopens_the_dialog_and_is_not_saved() {
+        let mut app = app();
+        app.load_file("board.fz", &undecryptable());
+        let file = app.fz_key_dialog.pending.take().expect("pending file");
+        app.apply_fz_key(wrong_key(), file);
+        assert!(app.fz_key_dialog.is_open());
+        assert_eq!(app.fz_key_dialog.error, Some(KeyError::WrongKey));
+        assert_eq!(app.preferences.fz_key, None);
+    }
+
+    #[test]
+    fn key_that_opens_the_file_is_saved() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tmp/ASUS_PH-RTX3060-12GB_CG190P_REV2.00.fz");
+        let Ok(data) = std::fs::read(&path) else {
+            eprintln!("skipping: fixture {} not found", path.display());
+            return;
+        };
+        let mut app = app();
+        let file = PendingKeyedFile { filename: "board.fz".into(), data, path: None };
+        app.apply_fz_key(DEFAULT_FZ_KEY, file);
+        assert!(app.board.is_some());
+        assert_eq!(app.preferences.fz_key(), Some(DEFAULT_FZ_KEY));
+        assert!(!app.fz_key_dialog.is_open());
+    }
+
+    #[test]
+    fn saved_preference_key_needs_44_words() {
+        let mut prefs = Preferences { fz_key: Some(DEFAULT_FZ_KEY.to_vec()), ..Preferences::default() };
+        assert_eq!(prefs.fz_key(), Some(DEFAULT_FZ_KEY));
+        prefs.fz_key = Some(vec![1, 2, 3]);
+        assert_eq!(prefs.fz_key(), None);
     }
 }

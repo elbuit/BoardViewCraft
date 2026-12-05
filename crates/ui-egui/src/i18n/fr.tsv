@@ -315,3 +315,9 @@
 toolbar.layers	Couches
 toolbar.layers_show_all	Tout afficher
 toolbar.layers_hide_all	Tout masquer
+	fz_key.title	Fichier FZ chiffré
+	fz_key.prompt	Ce circuit est chiffré et la clé intégrée ne l'ouvre pas. Collez sa clé FZ : 44 mots hexadécimaux de 32 bits. Elle est enregistrée dans vos préférences.
+	fz_key.invalid	Clé FZ non valide : saisissez 44 mots hexadécimaux qui passent le contrôle de parité FZ.
+	fz_key.wrong_key	Cette clé ne déchiffre pas le fichier.
+	fz_key.open	Ouvrir
+	fz_key.cancel	Annuler

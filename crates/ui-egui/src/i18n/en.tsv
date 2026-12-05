@@ -315,3 +315,9 @@
 toolbar.layers	Layers
 toolbar.layers_show_all	Show All
 toolbar.layers_hide_all	Hide All
+	fz_key.title	Encrypted FZ file
+	fz_key.prompt	This board is encrypted and the built-in key does not open it. Paste its FZ key: 44 hexadecimal 32-bit words. It is saved in your preferences.
+	fz_key.invalid	Not a valid FZ key: enter 44 hexadecimal words that pass the FZ parity check.
+	fz_key.wrong_key	This key does not decrypt the file.
+	fz_key.open	Open
+	fz_key.cancel	Cancel

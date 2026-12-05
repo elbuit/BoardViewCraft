@@ -42,6 +42,9 @@ pub enum ParseError {
     SyntaxError { line: usize, message: String },
     #[error("Unexpected error: {0}")]
     Other(String),
+    /// The file is encrypted and none of the available keys decrypts it.
+    #[error("{format} file is encrypted and no available key decrypts it: enter its key")]
+    KeyRequired { format: &'static str },
 }
 
 /// Trait implemented by boardview file format decoders.

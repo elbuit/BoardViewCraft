@@ -137,6 +137,9 @@ pub struct Preferences {
     pub highlight_obdata_pins: bool,
     #[serde(default)]
     pub recent_files: Vec<PathBuf>,
+    /// RC6 key the user entered for encrypted `.fz` boards, tried before the built-in key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fz_key: Option<Vec<u32>>,
     /// Each board's schematic PDF, most recently used first (at most `MAX_BOARD_SCHEMATICS`).
     #[serde(default)]
     pub board_schematics: Vec<BoardSchematic>,
@@ -207,6 +210,7 @@ impl Default for Preferences {
             highlight_gnd_pins: true,
             highlight_obdata_pins: true,
             recent_files: Vec::new(),
+            fz_key: None,
             board_schematics: Vec::new(),
             board_tab: BoardTab::Top,
             both_layout: BothLayout::Auto,
@@ -249,6 +253,11 @@ pub fn default_config_path() -> PathBuf {
 const PREFERENCES_VERSION: u64 = 2;
 
 impl Preferences {
+    /// The saved `.fz` key, when it has the 44 words of an RC6 key schedule.
+    pub fn fz_key(&self) -> Option<bvc_core::parser::fz::FzKey> {
+        self.fz_key.as_deref().and_then(|words| words.try_into().ok())
+    }
+
     /// The language the UI uses this frame (Auto resolved to the system language).
     pub fn ui_language(&self) -> Language {
         self.language.resolve()

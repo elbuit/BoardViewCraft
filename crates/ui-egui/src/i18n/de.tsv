@@ -315,3 +315,9 @@
 toolbar.layers	Ebenen
 toolbar.layers_show_all	Alle einblenden
 toolbar.layers_hide_all	Alle ausblenden
+	fz_key.title	Verschlüsselte FZ-Datei
+	fz_key.prompt	Dieses Board ist verschlüsselt und der eingebaute Schlüssel öffnet es nicht. Fügen Sie seinen FZ-Schlüssel ein: 44 hexadezimale 32-Bit-Wörter. Er wird in Ihren Einstellungen gespeichert.
+	fz_key.invalid	Ungültiger FZ-Schlüssel: Geben Sie 44 hexadezimale Wörter ein, die die FZ-Paritätsprüfung bestehen.
+	fz_key.wrong_key	Dieser Schlüssel entschlüsselt die Datei nicht.
+	fz_key.open	Öffnen
+	fz_key.cancel	Abbrechen

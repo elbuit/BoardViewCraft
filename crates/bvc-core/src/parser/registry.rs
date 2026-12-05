@@ -35,6 +35,13 @@ pub struct ParserRegistry {
 
 impl Default for ParserRegistry {
     fn default() -> Self {
+        Self::with_fz_key(None)
+    }
+}
+
+impl ParserRegistry {
+    /// The default registry, with `fz_key` tried first for encrypted `.fz` files.
+    pub fn with_fz_key(fz_key: Option<crate::parser::fz::FzKey>) -> Self {
         let mut reg = Self::new();
         // Register parsers. Priority order for sniffing and extension matching:
         // 1. High-specificity formats (GenCAD, FZ-zlib, XZZ, TVW binary, CPD, BRD2, Subst-BRD)
@@ -46,7 +53,7 @@ impl Default for ParserRegistry {
 
         reg.register(Arc::new(GenCadParser::new()));
         reg.register(Arc::new(FzZlibParser::new()));
-        reg.register(Arc::new(FzParser::new()));
+        reg.register(Arc::new(FzParser::with_key(fz_key)));
         reg.register(Arc::new(XzzParser::new()));
         reg.register(Arc::new(KicadParser::new()));
         reg.register(Arc::new(Ipc2581Parser::new()));

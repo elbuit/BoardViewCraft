@@ -315,3 +315,9 @@
 toolbar.layers	Livelli
 toolbar.layers_show_all	Mostra tutti
 toolbar.layers_hide_all	Nascondi tutti
+	fz_key.title	File FZ cifrato
+	fz_key.prompt	Questa scheda è cifrata e la chiave integrata non la apre. Incolla la sua chiave FZ: 44 parole esadecimali a 32 bit. Viene salvata nelle preferenze.
+	fz_key.invalid	Chiave FZ non valida: inserisci 44 parole esadecimali che superino il controllo di parità FZ.
+	fz_key.wrong_key	Questa chiave non decifra il file.
+	fz_key.open	Apri
+	fz_key.cancel	Annulla

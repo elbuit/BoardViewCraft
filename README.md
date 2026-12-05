@@ -80,6 +80,7 @@ BoardViewCraft is an open-source boardview and schematic inspection workbench bu
   - Configurable interface scaling in Preferences (Auto-detecting desktop text scale, or manual presets from 80% to 175%) for sharp rendering on HiDPI and 4K displays.
 - **Extensive Format Support**:
   - GenCAD (`.cad`), TVW (with physical PCIe fingers and layer decoding), Specctra DSN (`.dsn`), KiCad (`.kicad_pcb`), Eagle (`.brd`), EasyEDA (Standard & Pro), Altium Designer (`.PcbDoc`), Allegro (`.brd`), Boardview (BRD/BRD2, BDV, BV2, FlexBV, CST binary), `.pcb` / `.xzz` multi-layer boardview, OpenBoardData (`.obdata`), ODB++ (directories and `.tar.gz`/`.tgz`), IPC-2581, and IPC-D-356.
+  - Foxconn/ASUS `.fz`, plain or RC6-encrypted. Encrypted files open with the published ASUS key; if it does not decrypt a file, a dialog asks for its FZ key (44 hexadecimal words, checked against the FZ key parity) and saves it in Preferences. The `WRENCH_BOARD_FZ_KEY` environment variable can also supply a key.
   - Transparent `.zip`, `.tar.gz`, and `.tgz` archive extraction and file sniffing.
 - **Multilingual Support**: English, Spanish, Catalan, French, German, and Italian.
 
@@ -192,3 +193,7 @@ Licensed under either of:
 - MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
 
 at your option.
+
+## Third-party data
+
+- The default FZ key (`DEFAULT_FZ_KEY` in `crates/bvc-core/src/parser/fz.rs`) is the published ASUS expanded RC6 key, numeric format data taken from [cryptonek/illegal-numbers `FZkey.md`, commit 3c3ab6f](https://github.com/cryptonek/illegal-numbers/blob/3c3ab6f38b6a4493730fb063ba12cb5c260b6a7e/FZkey.md). TRACE Boardviewer ships the same key. The licence of that source has not been established.

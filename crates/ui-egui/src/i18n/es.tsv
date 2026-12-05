@@ -315,3 +315,9 @@
 toolbar.layers	Capas
 toolbar.layers_show_all	Mostrar todas
 toolbar.layers_hide_all	Ocultar todas
+	fz_key.title	Archivo FZ cifrado
+	fz_key.prompt	Esta placa está cifrada y la clave incorporada no la abre. Pega su clave FZ: 44 palabras hexadecimales de 32 bits. Se guarda en tus preferencias.
+	fz_key.invalid	Clave FZ no válida: introduce 44 palabras hexadecimales que pasen la comprobación de paridad FZ.
+	fz_key.wrong_key	Esta clave no descifra el archivo.
+	fz_key.open	Abrir
+	fz_key.cancel	Cancelar

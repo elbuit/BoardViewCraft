@@ -2,7 +2,10 @@
 //!
 //! Handles:
 //! 1. FZ-zlib container (decompresses and parses pipe-delimited payload)
-//! 2. Foxconn XOR / RC6-like 16-byte sliding window cipher with 44x32-bit key schedule
+//! 2. RC6 feedback-encrypted files (ASUS), decrypted with a 44x32-bit expanded key schedule
+//!
+//! Keys are tried in order: the user key, the `WRENCH_BOARD_FZ_KEY` environment key, and the
+//! published default key. A key is right when the decrypted bytes start an FZ-zlib container.
 
 use std::env;
 use crate::board::Board;
@@ -13,11 +16,71 @@ pub const FZ_KEY_ENV: &str = "WRENCH_BOARD_FZ_KEY";
 const WINDOW: usize = 16;
 const ROUNDS: usize = 20;
 
-pub struct FzParser;
+/// An expanded RC6 key schedule: 44 32-bit words.
+pub type FzKey = [u32; 44];
+
+/// Published ASUS FZ expanded RC6 key (numeric format data, not code).
+/// Source: <https://github.com/cryptonek/illegal-numbers/blob/3c3ab6f38b6a4493730fb063ba12cb5c260b6a7e/FZkey.md>.
+/// Also used by TRACE Boardviewer as its automatic FZ key. Licence status of the source is not established.
+pub const DEFAULT_FZ_KEY: FzKey = [
+    0x25D8D248, 0xE1502405, 0x56B5D486, 0x69213FE0,
+    0xA22490EC, 0x01FDD9FA, 0x0681955F, 0x0FAC202D,
+    0xDAC9EEB4, 0xF6024ABA, 0xCD8B4CC6, 0x9F307C8E,
+    0x4AB8FAD7, 0x232F967D, 0x5E8666A3, 0xDE966D4B,
+    0xC64BFB1C, 0xEA7FB092, 0x1A751A7E, 0x37E8F0BC,
+    0x3359C8F3, 0x969AC22B, 0x610F5804, 0xD99D10E6,
+    0xC58D54D6, 0x1F9AEA8B, 0x8E388C1A, 0xE4F7D2ED,
+    0x3E5DA1F6, 0xEDFE818A, 0x7252B016, 0xB503A170,
+    0xC4128FB6, 0x2C93CEEB, 0x53539A6E, 0xDACF7668,
+    0x3AB78E52, 0x8EE9D815, 0x7043F799, 0xC6A05DCF,
+    0x727F1DA2, 0x0DFD983B, 0x78C53872, 0x00945692,
+];
+
+/// Expected parity of each key word, as in OpenBoardView `FZFile::getKeyParity`:
+/// 1 when the word has an even number of set bits. Catches mistyped keys before decrypting.
+const FZ_KEY_PARITY: [u8; 44] = [
+    0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1, 0, 0,
+    0, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1,
+];
+
+/// True when every word of `key` has the parity of the real FZ key.
+pub fn key_parity_valid(key: &FzKey) -> bool {
+    key.iter().zip(FZ_KEY_PARITY).all(|(w, expected)| u8::from(w.count_ones() % 2 == 0) == expected)
+}
+
+/// Parses a key typed by the user: 44 hexadecimal words (optional `0x`), separated by spaces,
+/// commas, semicolons or new lines, with the FZ key parity. The error is a short English hint.
+pub fn parse_key_text(text: &str) -> Result<FzKey, String> {
+    let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == ',' || c == ';').filter(|w| !w.is_empty()).collect();
+    if words.len() != 44 {
+        return Err(format!("Enter 44 hexadecimal 32-bit words ({} so far).", words.len()));
+    }
+    let mut key = [0u32; 44];
+    for (slot, word) in key.iter_mut().zip(&words) {
+        let digits = word.strip_prefix("0x").or_else(|| word.strip_prefix("0X")).unwrap_or(word);
+        *slot = u32::from_str_radix(digits, 16)
+            .ok()
+            .filter(|_| (1..=8).contains(&digits.len()))
+            .ok_or_else(|| format!("\"{word}\" is not a hexadecimal 32-bit word."))?;
+    }
+    if !key_parity_valid(&key) {
+        return Err("This is not a valid FZ key: its parity check failed.".into());
+    }
+    Ok(key)
+}
+
+pub struct FzParser {
+    user_key: Option<FzKey>,
+}
 
 impl FzParser {
     pub const fn new() -> Self {
-        Self
+        Self { user_key: None }
+    }
+
+    /// A parser that tries `user_key` before the environment and default keys.
+    pub const fn with_key(user_key: Option<FzKey>) -> Self {
+        Self { user_key }
     }
 
     #[inline(always)]
@@ -138,16 +201,14 @@ impl FormatParser for FzParser {
             return FzZlibParser::new().parse(data);
         }
 
-        // Try XOR decryption
-        if let Some(key) = Self::load_key() {
+        let keys = self.user_key.into_iter().chain(Self::load_key()).chain([DEFAULT_FZ_KEY]);
+        for key in keys {
             let decrypted = Self::decrypt_fz_xor(data, &key);
             if FzZlibParser::looks_like_fz_zlib(&decrypted) {
                 return FzZlibParser::new().parse(&decrypted);
             }
         }
 
-        Err(ParseError::Other(
-            "FZ file appears XOR encrypted, but no valid key is configured in WRENCH_BOARD_FZ_KEY".into(),
-        ))
+        Err(ParseError::KeyRequired { format: "FZ" })
     }
 }

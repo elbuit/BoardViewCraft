@@ -315,3 +315,9 @@
 toolbar.layers	Capes
 toolbar.layers_show_all	Mostra-les totes
 toolbar.layers_hide_all	Amaga-les totes
+	fz_key.title	Fitxer FZ xifrat
+	fz_key.prompt	Aquesta placa està xifrada i la clau incorporada no l'obre. Enganxa'n la clau FZ: 44 paraules hexadecimals de 32 bits. Es desa a les teves preferències.
+	fz_key.invalid	Clau FZ no vàlida: introdueix 44 paraules hexadecimals que passin la comprovació de paritat FZ.
+	fz_key.wrong_key	Aquesta clau no desxifra el fitxer.
+	fz_key.open	Obre
+	fz_key.cancel	Cancel·la
