@@ -3,7 +3,7 @@
 //! Real-world `.fz` and `.cad` files with 4-byte LE decompressed length + zlib stream.
 //! After inflation, text contains section schemas (`A!col1!col2!...`) and data (`S!val1!...`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::Read;
 use flate2::read::ZlibDecoder;
 use crate::board::Board;
@@ -58,6 +58,10 @@ impl FzZlibParser {
 
         let mut current_section = String::new();
         let mut parts_map: BTreeMap<String, usize> = BTreeMap::new();
+        // Pin positions already taken per part: a second pin of the same part at the
+        // same X/Y is the opposite face of a double-sided contact (e.g. PCIe edge
+        // fingers A#/B#), so it belongs on the other side.
+        let mut taken_positions: HashSet<(usize, u64, u64)> = HashSet::new();
 
         for line in text.lines() {
             let l = line.trim();
@@ -148,7 +152,16 @@ impl FzZlibParser {
                                 id
                             };
 
-                            let side = board.parts[part_id].side;
+                            let part_side = board.parts[part_id].side;
+                            let side = if taken_positions.insert((part_id, x.to_bits(), y.to_bits())) {
+                                part_side
+                            } else {
+                                match part_side {
+                                    Side::Top => Side::Bottom,
+                                    Side::Bottom => Side::Top,
+                                    Side::Both => Side::Both,
+                                }
+                            };
                             let pin_id = board.pins.len();
                             board.pins.push(Pin {
                                 id: pin_id,
@@ -226,5 +239,41 @@ impl FormatParser for FzZlibParser {
     fn parse(&self, data: &[u8]) -> Result<Board, ParseError> {
         let text = Self::decompress_stream(data)?;
         Self::parse_content(&text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const EDGE_CONNECTOR: &str = "\
+A!REFDES!COMP_INSERTION_CODE!SYM_NAME!SYM_MIRROR!SYM_ROTATE!
+S!CN1!2!!NO!!
+S!R1!1!!YES!!
+A!NET_NAME!REFDES!PIN_NUMBER!PIN_NAME!PIN_X!PIN_Y!TEST_POINT!RADIUS!
+S!GND!CN1!A1!A1!100!0!!5!
+S!12V!CN1!B1!B1!100!0!!5!
+S!PERST!CN1!A2!A2!200!0!!5!
+S!GND!R1!1!1!100!0!!5!
+";
+
+    fn pin<'a>(board: &'a Board, name: &str) -> &'a Pin {
+        board.pins.iter().find(|p| p.name == name).unwrap()
+    }
+
+    #[test]
+    fn same_part_pin_at_same_position_goes_to_opposite_side() {
+        let board = FzZlibParser::parse_content(EDGE_CONNECTOR).unwrap();
+        assert_eq!(pin(&board, "A1").side, Side::Top);
+        assert_eq!(pin(&board, "B1").side, Side::Bottom);
+        assert_eq!(pin(&board, "B1").net_name, "12V");
+    }
+
+    #[test]
+    fn pins_at_distinct_positions_or_of_other_parts_keep_their_part_side() {
+        let board = FzZlibParser::parse_content(EDGE_CONNECTOR).unwrap();
+        assert_eq!(pin(&board, "A2").side, Side::Top);
+        assert_eq!(pin(&board, "1").side, Side::Bottom);
+        assert_eq!(board.pins.len(), 4);
     }
 }
