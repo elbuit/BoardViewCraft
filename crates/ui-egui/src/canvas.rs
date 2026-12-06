@@ -2518,14 +2518,10 @@ pub fn generate_board_meshes_in(
                     } else {
                         // Opposite side via of selected net: render as distinct hollow outline with cross-layer transparency
                         let stroke_w = if is_high_density { 1.2 } else { 1.6 };
-                        let opp_color = Color32::from_rgba_unmultiplied(
-                            tokens.pin_highlight_opp_side.r(),
-                            tokens.pin_highlight_opp_side.g(),
-                            tokens.pin_highlight_opp_side.b(),
-                            ((tokens.pin_highlight_opp_side.a() as f32) * (1.0 - cross_layer_transparency))
-                                .round()
-                                .clamp(0.0, 255.0) as u8,
-                        );
+                        let opp_color = {
+                            let [r, g, b, a] = tokens.pin_highlight_opp_side.to_srgba_unmultiplied();
+                            Color32::from_rgba_unmultiplied(r, g, b, ((a as f32) * (1.0 - cross_layer_transparency)).round().clamp(0.0, 255.0) as u8)
+                        };
                         Renderer::append_circle_outline_to_mesh(
                             &mut hl_mesh,
                             screen_pos,
@@ -2674,14 +2670,10 @@ pub fn generate_board_meshes_in(
                     } else {
                         // Opposite side: hollow outline / border ONLY with cross-layer transparency!
                         let stroke_w = if is_high_density { 1.2 } else { 1.8 };
-                        let opp_color = Color32::from_rgba_unmultiplied(
-                            tokens.pin_highlight_opp_side.r(),
-                            tokens.pin_highlight_opp_side.g(),
-                            tokens.pin_highlight_opp_side.b(),
-                            ((tokens.pin_highlight_opp_side.a() as f32) * (1.0 - cross_layer_transparency))
-                                .round()
-                                .clamp(0.0, 255.0) as u8,
-                        );
+                        let opp_color = {
+                            let [r, g, b, a] = tokens.pin_highlight_opp_side.to_srgba_unmultiplied();
+                            Color32::from_rgba_unmultiplied(r, g, b, ((a as f32) * (1.0 - cross_layer_transparency)).round().clamp(0.0, 255.0) as u8)
+                        };
                         if let Some(pad) = pad {
                             pad.outline(&mut hl_mesh, screen_pos, stroke_w, opp_color);
                         } else {
@@ -2826,9 +2818,8 @@ pub fn generate_board_meshes_in(
                         let mut same_layer_segments = Vec::new();
                         let mut cross_layer_segments = Vec::new();
 
-                        let is_cross = |s1: Side, s2: Side| -> bool {
-                            (s1 == Side::Top && s2 == Side::Bottom) || (s1 == Side::Bottom && s2 == Side::Top)
-                        };
+                        // A segment belongs to the current side only when both ends are visible on it.
+                        let is_cross = |s1: Side, s2: Side| -> bool { !(s1.visible_on(vp.side) && s2.visible_on(vp.side)) };
 
                         match via_display_mode {
                             ViaDisplayMode::Radial => {
@@ -2934,11 +2925,12 @@ pub fn generate_board_meshes_in(
                         }
 
                         if !cross_segs.is_empty() {
+                            let [r, g, b, a] = tokens.pin_highlight_opp_side.to_srgba_unmultiplied();
                             let cross_layer_color = Color32::from_rgba_unmultiplied(
-                                tokens.net_web.r(),
-                                tokens.net_web.g(),
-                                tokens.net_web.b(),
-                                ((tokens.net_web.a() as f32) * (1.0 - cross_layer_transparency))
+                                r,
+                                g,
+                                b,
+                                ((a as f32) * (1.0 - cross_layer_transparency))
                                     .round()
                                     .clamp(0.0, 255.0) as u8,
                             );
@@ -2982,9 +2974,8 @@ pub fn generate_board_meshes_in(
                 if total_nodes >= 2 && total_nodes <= 400 {
                     let mut same_layer_segments = Vec::new();
                     let mut cross_layer_segments = Vec::new();
-                    let is_cross = |s1: Side, s2: Side| -> bool {
-                        (s1 == Side::Top && s2 == Side::Bottom) || (s1 == Side::Bottom && s2 == Side::Top)
-                    };
+                    // A segment belongs to the current side only when both ends are visible on it.
+                    let is_cross = |s1: Side, s2: Side| -> bool { !(s1.visible_on(vp.side) && s2.visible_on(vp.side)) };
                     let n = nodes.len();
                     let mut in_mst = vec![false; n];
                     let mut min_dist = vec![f64::INFINITY; n];
@@ -4259,15 +4250,62 @@ mod tests {
             false,
         );
 
-        // Verify that cross-layer mesh has transparency applied (alpha = net_web.a() * 0.4)
-        let expected_line_alpha = ((tokens.net_web.a() as f32) * 0.40).round() as u8;
-        let line_mesh = meshes.iter().find(|m| m.vertices.iter().any(|v| v.color.a() == expected_line_alpha));
-        assert!(line_mesh.is_some(), "Expected flight line with 60% transparency (alpha {})", expected_line_alpha);
+        // The cross-layer line takes the opposite-side colour with transparency applied; the
+        // destination pin outline uses the same colour, so two meshes carry it.
+        let [r, g, b, a] = tokens.pin_highlight_opp_side.to_srgba_unmultiplied();
+        let expected_opp = Color32::from_rgba_unmultiplied(r, g, b, ((a as f32) * 0.40).round() as u8);
+        let opp_meshes = meshes.iter().filter(|m| m.vertices.iter().any(|v| v.color == expected_opp)).count();
+        assert!(opp_meshes >= 2, "Expected flight line and pin outline in the opposite-side colour, found {opp_meshes} meshes");
 
         // Verify destination pin on opposite side (Bottom) has transparency applied
         let expected_opp_pin_alpha = ((tokens.pin_highlight_opp_side.a() as f32) * 0.40).round() as u8;
         let opp_pin_mesh = meshes.iter().find(|m| m.vertices.iter().any(|v| v.color.a() == expected_opp_pin_alpha));
         assert!(opp_pin_mesh.is_some(), "Expected destination pin on opposite side with 60% transparency (alpha {})", expected_opp_pin_alpha);
+    }
+
+    fn net_web_meshes(pins: &[(f64, Side)]) -> (Vec<Mesh>, Tokens) {
+        net_web_meshes_with(pins, crate::theme::PcbTheme::Dark)
+    }
+
+    fn net_web_meshes_with(pins: &[(f64, Side)], theme: crate::theme::PcbTheme) -> (Vec<Mesh>, Tokens) {
+        use crate::theme::AppTheme;
+        let mut board = Board::new();
+        for (i, &(x, side)) in pins.iter().enumerate() {
+            board.pins.push(Pin { id: i, part_id: 0, pos: Point::new(x, 0.0), side, net_name: "SIG".into(), radius: 10.0, ..Default::default() });
+        }
+        board.rebuild_indices();
+        let vp = Viewport { side: Side::Top, ..Viewport::default() };
+        let rect = EguiRect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let tokens = Tokens::new(AppTheme::Dark, theme);
+        let mut renderer = Renderer::new();
+        let meshes = generate_board_meshes(
+            &board, &vp, rect, &tokens, Some(0), None, None, Some("SIG"), None, None, &mut renderer,
+            true, ViaDisplayMode::Web, false, 0.60, true, true, false, true, false,
+        );
+        (meshes, tokens)
+    }
+
+    #[test]
+    fn net_line_between_two_opposite_side_pins_is_not_drawn_as_current_side() {
+        let (meshes, tokens) = net_web_meshes(&[(0.0, Side::Bottom), (100.0, Side::Bottom)]);
+        assert!(
+            !meshes.iter().any(|m| m.vertices.iter().any(|v| v.color == tokens.net_web)),
+            "a line joining two bottom pins seen from the top must not use the current-side net colour"
+        );
+    }
+
+    #[test]
+    fn net_line_between_two_current_side_pins_keeps_net_web_colour() {
+        let (meshes, tokens) = net_web_meshes(&[(0.0, Side::Top), (100.0, Side::Top)]);
+        assert!(meshes.iter().any(|m| m.vertices.iter().any(|v| v.color == tokens.net_web)));
+    }
+
+    #[test]
+    fn translucent_opposite_side_colour_keeps_its_hue_under_cross_layer_transparency() {
+        let (meshes, _) = net_web_meshes_with(&[(0.0, Side::Top), (100.0, Side::Bottom)], crate::theme::PcbTheme::Light);
+        // Light's opposite side is rgba(80, 50, 220, 204); 60 % transparency leaves 40 % of 204.
+        let expected = Color32::from_rgba_unmultiplied(80, 50, 220, (204.0f32 * 0.40).round() as u8);
+        assert!(meshes.iter().any(|m| m.vertices.iter().any(|v| v.color == expected)));
     }
 
     #[test]

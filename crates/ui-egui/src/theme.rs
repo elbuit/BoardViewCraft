@@ -312,7 +312,7 @@ impl PcbTokens {
         pin_ground: None,
         pin_unconnected: Color32::from_rgb(0x70, 0x78, 0x84), // Gray for unconnected pins
         pin_highlight_cur_side: Color32::from_rgb(0x32, 0xdd, 0x66), // Bright vivid emerald green
-        pin_highlight_opp_side: Color32::from_rgb(0x1b, 0x7d, 0xa8), // Deep cyan/blue
+        pin_highlight_opp_side: Color32::from_rgb(0xff, 0x4f, 0xd8), // Magenta, opposite of the green current side
         via_cur_side: Color32::from_rgb(0xe0, 0xa0, 0x30),
         via_opp_side: Color32::from_rgba_premultiplied(0x38, 0x2a, 0x10, 128),
         via_highlight: Color32::from_rgb(0x32, 0xdd, 0x66),
@@ -344,7 +344,7 @@ impl PcbTokens {
         pin_ground: None,
         pin_unconnected: Color32::from_rgb(0x65, 0x70, 0x80),
         pin_highlight_cur_side: Color32::from_rgb(0x2e, 0xe0, 0x60),
-        pin_highlight_opp_side: Color32::from_rgb(0x20, 0x90, 0xc8),
+        pin_highlight_opp_side: Color32::from_rgb(0xff, 0x4f, 0xd8), // Magenta, opposite of the green current side
         via_cur_side: Color32::from_rgb(0xeb, 0xaa, 0x30),
         via_opp_side: Color32::from_rgba_premultiplied(0x3a, 0x2c, 0x11, 128),
         via_highlight: Color32::from_rgb(0x2e, 0xe0, 0x60),
@@ -375,8 +375,8 @@ impl PcbTokens {
         pin_obdata: Color32::from_rgb(0x00, 0x85, 0x8a),
         pin_ground: Some(Color32::from_rgba_premultiplied(0x4c, 0x4c, 0x7d, 0xc3)),
         pin_unconnected: Color32::from_rgb(0x7a, 0x75, 0x75),
-        pin_highlight_cur_side: Color32::from_rgb(0x5b, 0xe9, 0x7a),
-        pin_highlight_opp_side: Color32::from_rgb(0x5e, 0xc7, 0x92),
+        pin_highlight_cur_side: Color32::from_rgb(0xff, 0xe7, 0x00), // yellow
+        pin_highlight_opp_side: Color32::from_rgba_unmultiplied_const(0x50, 0x32, 0xdc, 0xcc), // blue-violet
         via_cur_side: Color32::from_rgb(0x42, 0x35, 0x27),
         via_opp_side: Color32::from_rgba_premultiplied(0x40, 0x2d, 0x10, 128),
         via_highlight: Color32::from_rgb(0x1a, 0x9e, 0x3d),
@@ -408,7 +408,7 @@ impl PcbTokens {
         pin_ground: None,
         pin_unconnected: Color32::from_rgb(0x60, 0x60, 0x60),
         pin_highlight_cur_side: Color32::from_rgb(0xff, 0xd0, 0x00), // bright yellow/gold
-        pin_highlight_opp_side: Color32::from_rgb(0x00, 0x88, 0xff), // royal blue
+        pin_highlight_opp_side: Color32::from_rgb(0x3a, 0xa0, 0xff), // bright royal blue
         via_cur_side: Color32::from_rgb(0xbb, 0x88, 0x22),
         via_opp_side: Color32::from_rgba_premultiplied(0x2a, 0x22, 0x0c, 128),
         via_highlight: Color32::from_rgb(0xff, 0xd0, 0x00),
@@ -505,7 +505,7 @@ impl PcbTokens {
         pin_ground: None,
         pin_unconnected: Color32::from_rgb(0x72, 0x7c, 0x88), // Unconnected / unpopulated matte solder
         pin_highlight_cur_side: Color32::from_rgb(0xff, 0xc8, 0x20), // Vivid amber-gold highlight
-        pin_highlight_opp_side: Color32::from_rgb(0x1e, 0x90, 0xff), // Electric dodger blue
+        pin_highlight_opp_side: Color32::from_rgb(0x4a, 0xa8, 0xff), // Bright dodger blue, readable over the green mask
         via_cur_side: Color32::from_rgb(0xc8, 0x90, 0x30), // Copper / ENIG gold via ring
         via_opp_side: Color32::from_rgba_premultiplied(0x38, 0x28, 0x10, 128),
         via_highlight: Color32::from_rgb(0xff, 0xc8, 0x20),
