@@ -496,10 +496,17 @@ pub fn show_side_panel(
                                     };
 
                                     let is_selected = *selected_pin_idx == Some(pin_idx);
-                                    let response = ui.selectable_label(
-                                        is_selected,
-                                        RichText::new(&label_text).color(color),
-                                    );
+                                    // The side colour comes from the board theme, which may not contrast
+                                    // with the app theme's panel background: show it as a swatch and keep
+                                    // the label in the app's own text colour.
+                                    let response = ui
+                                        .horizontal(|ui| {
+                                            let size = ui.text_style_height(&egui::TextStyle::Body) * 0.6;
+                                            let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+                                            ui.painter().circle_filled(rect.center(), size / 2.0, color);
+                                            ui.selectable_label(is_selected, label_text.as_str())
+                                        })
+                                        .inner;
                                     if response.clicked() {
                                         *selected_pin_idx = Some(pin_idx);
                                         *selected_via_idx = None;
