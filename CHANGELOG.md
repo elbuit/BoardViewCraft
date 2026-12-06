@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.3] - 2026-12-06
+
+### Changed
+- Themes: stronger contrast between the active and opposite board side. Net lines to the opposite side use the opposite-side pin color; Blue Carrot and Olive draw the opposite side in red, and Light uses yellow for the active side and magenta for the opposite side, with red net lines on the active side.
+- Side panel: pin rows show their side as a color swatch and keep the label in the application text color, so labels stay readable when the UI and PCB themes differ (e.g. light UI with a dark board theme).
+
+### Fixed
+- FZ: pins of the same part sharing a position (e.g. PCIe edge fingers A#/B#) are placed on opposite faces instead of stacking on the part's side.
+
+### Documentation
+- `README.md`: side contrast, side panel swatches and FZ double-sided contacts.
+
 ## [0.9.2] - 2026-12-05
 
 ### Added

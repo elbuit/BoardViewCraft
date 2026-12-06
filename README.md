@@ -75,13 +75,14 @@ BoardViewCraft is an open-source boardview and schematic inspection workbench bu
   - Application UI (Light/Dark) and rich PCB color presets: **Blue Carrot** (default), Cadcraft, Dark, Light, Warm, Sweet Cold, Cyberpunk, and **Olive** (realistic green board with silver solder pads and natural component tones).
   - **Substrate Patterns & Hatching**: selectable PCB substrate styling (Solid fill, Horizontal lines, Diagonal 45°, Crosshatch diamonds, or Square grid) rendered using a multi-scale supersampled mipmap texture tile chain for smooth, flicker-free antialiasing at every zoom level.
   - **Color Components by Type**: optional toggle in Preferences to color component bodies by their electrical function (resistors in black, ceramic capacitors in brown, ICs/transistors in matte black) across Olive, Cyberpunk, Dark, or custom themes.
+  - Strong contrast between the active and opposite board side in every preset: pins, vias and net lines on the hidden side use a distinct color (red in Blue Carrot and Olive, magenta in Light). The side panel shows each pin's side as a color swatch next to a label in the application text color, so it stays readable with any UI/PCB theme combination.
   - In-depth theme editor: modify all color tokens, dedicated ground pin (GND) highlighting, toggle dashed flight lines, and clone existing presets into custom named themes.
   - Revert overrides at any time with one click.
 - **Display & UI Scaling**:
   - Configurable interface scaling in Preferences (Auto-detecting desktop text scale, or manual presets from 80% to 175%) for sharp rendering on HiDPI and 4K displays.
 - **Extensive Format Support**:
   - GenCAD (`.cad`), TVW (with physical PCIe fingers and layer decoding), Specctra DSN (`.dsn`), KiCad (`.kicad_pcb`), Eagle (`.brd`), EasyEDA (Standard & Pro), Altium Designer (`.PcbDoc`), Allegro (`.brd`), Boardview (BRD/BRD2, BDV, BV2, FlexBV, CST binary), `.pcb` / `.xzz` multi-layer boardview, OpenBoardData (`.obdata`), ODB++ (directories and `.tar.gz`/`.tgz`), IPC-2581, and IPC-D-356.
-  - Foxconn/ASUS `.fz`, plain or RC6-encrypted. Encrypted files open with the published ASUS key; if it does not decrypt a file, a dialog asks for its FZ key (44 hexadecimal words, checked against the FZ key parity) and saves it in Preferences. The `WRENCH_BOARD_FZ_KEY` environment variable can also supply a key.
+  - Foxconn/ASUS `.fz`, plain or RC6-encrypted. Encrypted files open with the published ASUS key; if it does not decrypt a file, a dialog asks for its FZ key (44 hexadecimal words, checked against the FZ key parity) and saves it in Preferences. Double-sided contacts that share a position (e.g. PCIe edge fingers A#/B#) are split between both faces. The `WRENCH_BOARD_FZ_KEY` environment variable can also supply a key.
   - Transparent `.zip`, `.tar.gz`, and `.tgz` archive extraction and file sniffing.
 - **Multilingual Support**: English, Spanish, Catalan, French, German, and Italian.
 
